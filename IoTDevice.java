@@ -65,7 +65,7 @@ public class IoTDevice {
                 out.writeObject(pass);
                 autentication = (String) in.readObject();
                 correctPass = (Boolean) in.readObject();;
-                System.err.println(autentication + " " +  fromServer);
+                System.err.println(fromServer + " " +  autentication);
             }
 
             out.close();
