@@ -1,0 +1,152 @@
+/***************************************************************************
+*   Seguranca e Confiabilidade 2020/21
+*
+*
+***************************************************************************/
+
+import java.io.BufferedInputStream;
+import java.io.BufferedOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.FileWriter;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
+import java.io.OutputStream;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.util.Scanner;
+
+//Servidor myServer
+
+public class IoTServer{
+
+	public static void main(String[] args) {
+		System.out.println("servidor: main");
+		IoTServer server = new IoTServer();
+		server.startServer();
+	}
+
+	public void startServer (){
+		ServerSocket sSoc = null;
+        
+		try {
+			sSoc = new ServerSocket(23456);
+		} catch (IOException e) {
+			System.err.println(e.getMessage());
+			System.exit(-1);
+		}
+         
+		while(true) {
+			try {
+				Socket inSoc = sSoc.accept();
+				ServerThread newServerThread = new ServerThread(inSoc);
+				newServerThread.start();
+		    }
+		    catch (IOException e) {
+		        e.printStackTrace();
+		    }
+		    
+		}
+		//sSoc.close();
+	}
+
+
+	//Threads utilizadas para comunicacao com os clientes
+	class ServerThread extends Thread {
+
+		private Socket socket = null;
+
+		ServerThread(Socket inSoc) {
+			socket = inSoc;
+			System.out.println("thread do server para cada cliente");
+		}
+ 
+		@Override
+		public void run(){
+			try {
+				ObjectOutputStream outStream = new ObjectOutputStream(socket.getOutputStream());
+				ObjectInputStream inStream = new ObjectInputStream(socket.getInputStream());
+
+				String user = null;
+				String passwd = null;
+				String user_pass = null;
+				Boolean correctPass = false;
+
+				String f = "users.txt";
+				File users = new File(f);
+				Scanner sFile = new Scanner(users);
+				FileWriter fWriter = new FileWriter(f, true);
+
+				//File write = new File("Ficheiro_Server-Client");
+            	//FileOutputStream out = new FileOutputStream(write);
+            	//OutputStream outStream = new BufferedOutputStream(out);
+//
+				//File read = new File("Ficheiro_Client-Server");
+            	//FileInputStream in = new FileInputStream(read);
+            	//InputStream inStream = new BufferedInputStream(in);
+			//
+				//byte[] bufferIn = new byte[1024];
+                //int bytesRead;
+//
+				//while ((bytesRead = inStream.read(bufferIn)) != -1) {
+				//	String data = new String(bufferIn, 0, bytesRead);
+				//	System.err.println(data);
+				//}
+
+				user = (String)inStream.readObject();
+				passwd = (String)inStream.readObject();
+				user_pass = user + ":" + passwd;
+				System.out.println("thread: depois de receber a password e o user");
+				
+				if(!sFile.hasNextLine()) {
+					outStream.writeObject("Username nao encontrado.\nNovo User Registado");
+						fWriter.write(user_pass + "\n");
+				}
+				while(sFile.hasNextLine()) {
+					String user_pass_file = sFile.nextLine();
+					int index = user_pass_file.indexOf(":");
+					String user_file = user_pass_file.substring(0, index);
+					String pass_file = user_pass_file.substring(index + 1);
+					
+					if (user.equals(user_file)) {
+							outStream.writeObject("Username correto"); //fromServer
+							if(passwd.equals(pass_file)) {
+								outStream.writeObject("Utilizador autenticado"); //autentication
+								outStream.writeObject(true); //correcPass
+								break;
+							}
+							else {
+								while (!correctPass) {
+									outStream.writeObject("Password Incorreta"); //autentication
+									outStream.writeObject(false); //correctPass
+									passwd = (String)inStream.readObject();
+									if (passwd.equals(pass_file)) {
+										outStream.writeObject("Utilizador autenticado"); //autentication
+										outStream.writeObject(true); //correcPass
+										correctPass = true;
+									}
+								}
+							}
+					}
+					else {
+						outStream.writeObject("Username nao encontrado.\nNovo User Registado"); //fromServer	
+						fWriter.write(user_pass + "\n");
+					}
+				}
+
+					fWriter.close();
+					sFile.close();
+					outStream.close();
+					inStream.close();
+					
+				socket.close();
+
+			} catch (IOException | NullPointerException | ClassNotFoundException e) {
+				e.printStackTrace();
+			}
+		}
+	}
+}
