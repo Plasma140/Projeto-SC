@@ -57,7 +57,12 @@ public class IoTDevice {
             String fromServer = (String) in.readObject();
             String autentication = (String) in.readObject();
             Boolean correctPass = (Boolean) in.readObject(); //mudar para writeObject
-            System.err.println(autentication + " " +  fromServer);            
+            if (correctPass) {
+                System.err.println(fromServer + autentication);
+            }
+            else {
+                System.err.print(fromServer);
+            }
             while (!correctPass) {
                 System.err.println(autentication);
                 System.err.println("Introduzir Password");
@@ -65,7 +70,9 @@ public class IoTDevice {
                 out.writeObject(pass);
                 autentication = (String) in.readObject();
                 correctPass = (Boolean) in.readObject();;
-                System.err.println(fromServer + " " +  autentication);
+                if (correctPass) {
+                    System.err.println(fromServer + autentication);
+                }
             }
 
             out.close();

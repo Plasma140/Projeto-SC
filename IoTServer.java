@@ -103,42 +103,47 @@ public class IoTServer{
 				System.out.println("thread: depois de receber a password e o user");
 				
 				if(!sFile.hasNextLine()) {
-					outStream.writeObject("Username nao encontrado.\nNovo User Registado");
-						fWriter.write(user_pass + "\n");
+					outStream.writeObject("Novo User Registado."); //autentication
+					outStream.writeObject("Username nao encontrado.\n"); //fromServer
+					outStream.writeObject(true); //correcPass
+					userFound = true;
+					fWriter.write(user_pass + "\n");
 				}
-				while(sFile.hasNextLine()) {
-					String user_pass_file = sFile.nextLine();
-					int index = user_pass_file.indexOf(":");
-					String user_file = user_pass_file.substring(0, index);
-					String pass_file = user_pass_file.substring(index + 1);
-					
-					if (user.equals(user_file)) {
-						outStream.writeObject("Username correto"); //fromServer
-						if(passwd.equals(pass_file)) {
-							outStream.writeObject("Utilizador autenticado"); //autentication
-							outStream.writeObject(true); //correcPass
-							userFound = true;
-							break;
-						}
-						else {
-							while (!correctPass) {
-								outStream.writeObject("Password Incorreta"); //autentication
-								outStream.writeObject(false); //correctPass
-								passwd = (String)inStream.readObject();
-								if (passwd.equals(pass_file)) {
-									outStream.writeObject("Utilizador autenticado"); //autentication
-									outStream.writeObject(true); //correcPass
-									correctPass = true;
-									userFound = true;
-									break;
+				else {
+					while(sFile.hasNextLine()) {
+						String user_pass_file = sFile.nextLine();
+						int index = user_pass_file.indexOf(":");
+						String user_file = user_pass_file.substring(0, index);
+						String pass_file = user_pass_file.substring(index + 1);
+						
+						if (user.equals(user_file)) {
+							outStream.writeObject("Username correto\n"); //fromServer
+							if(passwd.equals(pass_file)) {
+								outStream.writeObject("Utilizador autenticado"); //autentication
+								outStream.writeObject(true); //correcPass
+								userFound = true;
+								break;
+							}
+							else {
+								while (!correctPass) {
+									outStream.writeObject("Password Incorreta"); //autentication
+									outStream.writeObject(false); //correctPass
+									passwd = (String)inStream.readObject();
+									if (passwd.equals(pass_file)) {
+										outStream.writeObject("Utilizador autenticado"); //autentication
+										outStream.writeObject(true); //correcPass
+										correctPass = true;
+										userFound = true;
+										break;
+									}
 								}
 							}
 						}
 					}
 				}
 					if (!userFound) {
-						outStream.writeObject("Novo User Registado.\n"); //autentication
-						outStream.writeObject("Username nao encontrado."); //fromServer
+						outStream.writeObject("Username nao encontrado.\n"); //fromServer
+						outStream.writeObject("Novo User Registado."); //autentication
 						outStream.writeObject(true); //correcPass
 						fWriter.write(user_pass + "\n");
 					}
