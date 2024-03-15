@@ -74,6 +74,7 @@ public class IoTServer{
 				String passwd = null;
 				String user_pass = null;
 				Boolean correctPass = false;
+				Boolean userFound = false;
 
 				String f = "users.txt";
 				File users = new File(f);
@@ -112,31 +113,35 @@ public class IoTServer{
 					String pass_file = user_pass_file.substring(index + 1);
 					
 					if (user.equals(user_file)) {
-							outStream.writeObject("Username correto"); //fromServer
-							if(passwd.equals(pass_file)) {
-								outStream.writeObject("Utilizador autenticado"); //autentication
-								outStream.writeObject(true); //correcPass
-								break;
-							}
-							else {
-								while (!correctPass) {
-									outStream.writeObject("Password Incorreta"); //autentication
-									outStream.writeObject(false); //correctPass
-									passwd = (String)inStream.readObject();
-									if (passwd.equals(pass_file)) {
-										outStream.writeObject("Utilizador autenticado"); //autentication
-										outStream.writeObject(true); //correcPass
-										correctPass = true;
-									}
+						outStream.writeObject("Username correto"); //fromServer
+						if(passwd.equals(pass_file)) {
+							outStream.writeObject("Utilizador autenticado"); //autentication
+							outStream.writeObject(true); //correcPass
+							userFound = true;
+							break;
+						}
+						else {
+							while (!correctPass) {
+								outStream.writeObject("Password Incorreta"); //autentication
+								outStream.writeObject(false); //correctPass
+								passwd = (String)inStream.readObject();
+								if (passwd.equals(pass_file)) {
+									outStream.writeObject("Utilizador autenticado"); //autentication
+									outStream.writeObject(true); //correcPass
+									correctPass = true;
+									userFound = true;
+									break;
 								}
 							}
-					}
-					else {
-						outStream.writeObject("Username nao encontrado.\nNovo User Registado"); //fromServer	
-						fWriter.write(user_pass + "\n");
+						}
 					}
 				}
-
+					if (!userFound) {
+						outStream.writeObject("Novo User Registado.\n"); //autentication
+						outStream.writeObject("Username nao encontrado."); //fromServer
+						outStream.writeObject(true); //correcPass
+						fWriter.write(user_pass + "\n");
+					}
 					fWriter.close();
 					sFile.close();
 					outStream.close();
