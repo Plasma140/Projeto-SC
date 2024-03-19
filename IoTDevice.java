@@ -21,6 +21,7 @@ public class IoTDevice {
             Socket cSoc = null;
             String user = null;
             String pass = null;
+            String dev_id = null;
             Scanner sc = new Scanner(System.in);
 
         try {
@@ -52,11 +53,11 @@ public class IoTDevice {
             //while ((bytesRead = inStream.read(bufferIn)) != -1) {
             //    String data = new String(bufferIn, 0, bytesRead);
             //}
-            out.writeObject(user);
-            out.writeObject(pass);
-            String fromServer = (String) in.readObject();
-            String autentication = (String) in.readObject();
-            Boolean correctPass = (Boolean) in.readObject(); //mudar para writeObject
+            out.writeObject(user);// Escreve user
+            out.writeObject(pass);// Escreve pass
+            String fromServer = (String) in.readObject();//Lê se o user foi encontrado
+            String autentication = (String) in.readObject();//Lê se o user está autenticado
+            Boolean correctPass = (Boolean) in.readObject();//Lê se a pass está certa
             if (correctPass) {
                 System.err.println(fromServer + autentication);
             }
@@ -67,14 +68,34 @@ public class IoTDevice {
                 System.err.println(autentication);
                 System.err.println("Introduzir Password");
                 pass = sc.nextLine();
-                out.writeObject(pass);
-                autentication = (String) in.readObject();
-                correctPass = (Boolean) in.readObject();;
+                out.writeObject(pass);// Escreve pass caso esteja errada
+                autentication = (String) in.readObject();//Lê se a pass está errada | novo user
+                correctPass = (Boolean) in.readObject();//Lê se a pass está certa
                 if (correctPass) {
                     System.err.println(fromServer + autentication);
                 }
             }
+/*************************************************************************************************************************************/
+            Boolean correctDev_id = false;
+            System.err.println("Por favor introduza um numero inteiro para identificar o seu dispositivo");
+            dev_id = sc.nextLine();
 
+            out.writeObject(dev_id);// Escreve dev_id
+            
+            correctDev_id = (Boolean) in.readObject();// Lê se a dev_id já existe ou não
+            while (!correctDev_id) {
+                System.err.println("Identificador já em uso");
+                System.err.println("Por favor introduza um numero inteiro diferente para identificar o seu dispositivo");
+                dev_id = sc.nextLine();
+
+                out.writeObject(dev_id);// Escreve dev_id
+            
+                correctDev_id = (Boolean) in.readObject();// Lê se a dev_id já existe ou não
+            }
+            if (correctDev_id) {
+                System.err.println("Identificador aceite");
+            }
+/*************************************************************************************************************************************/
             out.close();
             in.close();
             sc.close();

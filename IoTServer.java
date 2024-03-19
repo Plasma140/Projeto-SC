@@ -17,20 +17,25 @@ import java.io.ObjectOutputStream;
 import java.io.OutputStream;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.util.ArrayList;
 import java.util.Scanner;
 
 //Servidor myServer
 
 public class IoTServer{
 
+	private static ArrayList<String> devices_id;
+
 	public static void main(String[] args) {
 		System.out.println("servidor: main");
 		IoTServer server = new IoTServer();
+		devices_id = new ArrayList<String>();
 		server.startServer();
 	}
 
 	public void startServer (){
 		ServerSocket sSoc = null;
+
         
 		try {
 			sSoc = new ServerSocket(23456);
@@ -75,6 +80,7 @@ public class IoTServer{
 				String user_pass = null;
 				Boolean correctPass = false;
 				Boolean userFound = false;
+				String dev_id = null;
 
 				String f = "users.txt";
 				File users = new File(f);
@@ -97,8 +103,8 @@ public class IoTServer{
 				//	System.err.println(data);
 				//}
 
-				user = (String)inStream.readObject();
-				passwd = (String)inStream.readObject();
+				user = (String)inStream.readObject();//Lê o user
+				passwd = (String)inStream.readObject();//Lê a pass
 				user_pass = user + ":" + passwd;
 				System.out.println("thread: depois de receber a password e o user");
 				
@@ -128,7 +134,7 @@ public class IoTServer{
 								while (!correctPass) {
 									outStream.writeObject("Password Incorreta"); //autentication
 									outStream.writeObject(false); //correctPass
-									passwd = (String)inStream.readObject();
+									passwd = (String)inStream.readObject();//Lê a pass outra vez
 									if (passwd.equals(pass_file)) {
 										outStream.writeObject("Utilizador autenticado"); //autentication
 										outStream.writeObject(true); //correcPass
@@ -147,6 +153,24 @@ public class IoTServer{
 						outStream.writeObject(true); //correcPass
 						fWriter.write(user_pass + "\n");
 					}
+/*************************************************************************************************************************************/
+					dev_id = (String)inStream.readObject();//Lê o dev_id
+					String user_dev_id = user + dev_id;
+					while (devices_id.contains(user_dev_id)) {
+						outStream.writeObject(false);//Escreve que o dev_id existe
+						dev_id = (String)inStream.readObject();//Lê o dev_id
+						user_dev_id = user + dev_id;
+						if (!devices_id.contains(user_dev_id)) {
+							outStream.writeObject(true);//Escreve que o dev_id não existe
+						}
+					}
+					if (!devices_id.contains(user_dev_id)) {
+						outStream.writeObject(true);//Escreve que o dev_id não existe
+						devices_id.add(user_dev_id);
+					}
+						
+/*************************************************************************************************************************************/
+					devices_id.remove(user_dev_id);
 					fWriter.close();
 					sFile.close();
 					outStream.close();
