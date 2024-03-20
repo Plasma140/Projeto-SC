@@ -154,12 +154,13 @@ public class IoTServer{
 						fWriter.write(user_pass + "\n");
 					}
 /*************************************************************************************************************************************/
+					System.err.println("device_id");
 					dev_id = (String)inStream.readObject();//Lê o dev_id
-					String user_dev_id = user + dev_id;
+					String user_dev_id = user + ":" + dev_id;
 					while (devices_id.contains(user_dev_id)) {
 						outStream.writeObject(false);//Escreve que o dev_id existe
 						dev_id = (String)inStream.readObject();//Lê o dev_id
-						user_dev_id = user + dev_id;
+						user_dev_id = user + ":" + dev_id;
 						if (!devices_id.contains(user_dev_id)) {
 							outStream.writeObject(true);//Escreve que o dev_id não existe
 						}
@@ -168,14 +169,16 @@ public class IoTServer{
 						outStream.writeObject(true);//Escreve que o dev_id não existe
 						devices_id.add(user_dev_id);
 					}
-						
+					System.err.println(devices_id);
 /*************************************************************************************************************************************/
 					devices_id.remove(user_dev_id);
+					System.err.println(devices_id);
 					fWriter.close();
 					sFile.close();
 					outStream.close();
 					inStream.close();
 					
+				System.err.println("Cliente fechou");
 				socket.close();
 
 			} catch (IOException | NullPointerException | ClassNotFoundException e) {
