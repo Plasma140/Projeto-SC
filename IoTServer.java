@@ -38,7 +38,7 @@ public class IoTServer{
 
         
 		try {
-			sSoc = new ServerSocket(23456);
+			sSoc = new ServerSocket(12345);
 		} catch (IOException e) {
 			System.err.println(e.getMessage());
 			System.exit(-1);
@@ -147,36 +147,183 @@ public class IoTServer{
 						}
 					}
 				}
-					if (!userFound) {
-						outStream.writeObject("Username nao encontrado.\n"); //fromServer
-						outStream.writeObject("Novo User Registado."); //autentication
-						outStream.writeObject(true); //correcPass
-						fWriter.write(user_pass + "\n");
-					}
+				if (!userFound) {
+					outStream.writeObject("Username nao encontrado.\n"); //fromServer
+					outStream.writeObject("Novo User Registado."); //autentication
+					outStream.writeObject(true); //correcPass
+					fWriter.write(user_pass + "\n");
+				}
+				sFile.close();
 /*************************************************************************************************************************************/
-					System.err.println("device_id");
+				System.err.println("device_id");
+				dev_id = (String)inStream.readObject();//Lê o dev_id
+				String user_dev_id = user + ":" + dev_id;
+				while (devices_id.contains(user_dev_id)) {
+					outStream.writeObject(false);//Escreve que o dev_id existe
 					dev_id = (String)inStream.readObject();//Lê o dev_id
-					String user_dev_id = user + ":" + dev_id;
-					while (devices_id.contains(user_dev_id)) {
-						outStream.writeObject(false);//Escreve que o dev_id existe
-						dev_id = (String)inStream.readObject();//Lê o dev_id
-						user_dev_id = user + ":" + dev_id;
-						if (!devices_id.contains(user_dev_id)) {
-							outStream.writeObject(true);//Escreve que o dev_id não existe
-						}
-					}
+					user_dev_id = user + ":" + dev_id;
 					if (!devices_id.contains(user_dev_id)) {
 						outStream.writeObject(true);//Escreve que o dev_id não existe
-						devices_id.add(user_dev_id);
 					}
-					System.err.println(devices_id);
+				}
+				if (!devices_id.contains(user_dev_id)) {
+					outStream.writeObject(true);//Escreve que o dev_id não existe
+					devices_id.add(user_dev_id);
+				}
+				System.err.println(devices_id);
 /*************************************************************************************************************************************/
-					devices_id.remove(user_dev_id);
-					System.err.println(devices_id);
-					fWriter.close();
+
+				long tamanhoFicheiro = (long) inStream.readObject();//Lê o tamanho do ficheiro
+				String nomeFicheiro = (String) inStream.readObject();//Lê o nome do ficheiro
+
+				//verificação ???
+
+				outStream.writeObject(true);//Escreve que foi atestado 
+
+/*************************************************************************************************************************************/
+
+				String comando = (String) inStream.readObject();//Lê o comando
+				String parametros = (String) inStream.readObject();//Lê os parametros
+				String domain = null;
+				
+				String dom = "domains.txt";
+				File domains = new File(dom);
+				Scanner dFile = new Scanner(domains);
+				FileWriter dWriter = new FileWriter(dom, true);
+
+				switch (comando) {
+                case "create": //////////CREATE//////////
+
+					Boolean domainFounded = true;
+
+					if (!dFile.hasNextLine()) {
+						dWriter.write(parametros + ":" + user + "- ");
+						outStream.writeObject("OK");
+					}
+					else {
+						while (dFile.hasNextLine()) {
+							domain = dFile.nextLine();
+							domain = domain.substring(0, domain.indexOf(":"));
+
+							if (domain.equals(parametros)) {
+								break;
+							}
+							else {
+								domainFounded = false;
+							}
+						}
+						if (!domainFounded) {
+							dWriter.write(parametros + ":" + user + "- ");
+							outStream.writeObject("OK");
+						}
+						else {
+							outStream.writeObject("NOK");
+						}
+					}
+					dWriter.close();
+					dFile.close();
+                    break;
+                case "add": //////////ADD//////////
+
+					String user_param = parametros.substring(0, parametros.indexOf(" "));
+					String domain_param = parametros.substring(parametros.indexOf(" "));
+
+					sFile = new Scanner(users);
+
+					Boolean userFounded = false;
+					domainFounded = false;
+					Boolean ownerFounded = false;
+
+					while (sFile.hasNextLine()) {
+						String user_pass_file = sFile.nextLine();
+						String user_file = user_pass_file.substring(0, user_pass_file.indexOf(":"));
+						if (user_file.equals(user_param)) {
+							userFounded = true;
+							break;
+						}
+					}
 					sFile.close();
-					outStream.close();
-					inStream.close();
+
+					if (!userFounded){
+						outStream.writeObject("NOUSER # esse Utilizador não existe");
+						break;
+					}
+					else if (!dFile.hasNextLine() && userFounded) {
+						outStream.writeObject("NODM # esse domínio não existe");
+						break;
+					}
+					else{
+						while (dFile.hasNextLine()) {
+							domain = dFile.nextLine();
+							domain = domain.substring(0, domain.indexOf(":"));
+							String ownerDomain = domain.substring(domain.indexOf(":"), domain.indexOf("-"));							
+
+							if (domain.equals(domain_param)){
+								domainFounded = true;
+							}
+							else if (!user.equals(ownerDomain)) {
+								ownerFounded = true;
+								break;
+							}
+						}
+						dFile.close();
+						if (!domainFounded) {
+							outStream.writeObject("NODM # esse domínio não existe");
+							break;
+						}
+						else if (!ownerFounded) {
+							outStream.writeObject("NOPERM # sem permissões");
+							break;
+						}
+						else if (userFounded && domainFounded && ownerFounded) {
+							dFile = new Scanner(domain);
+
+							StringBuffer s = new StringBuffer();
+
+							while (dFile.hasNextLine()) {
+								domain = dFile.nextLine();
+
+								if (domain.contains(domain_param)) {
+									s.append(domain + user_param + " ");
+									break;
+								}
+								else {
+									s.append(domain);
+								}
+							}
+
+							FileWriter d = new FileWriter(dom);
+							d.write(s.toString());
+							d.close();
+
+							outStream.writeObject("OK");
+							dFile.close();
+						}
+					}
+                    break;
+                case "rd": //////////RD//////////
+
+                    break;
+                case "et": //////////ET//////////
+
+                    break;
+                case "ei": //////////EI//////////
+
+                    break;
+                case "rt": //////////RT//////////
+
+                    break;
+                case "ri": //////////RI//////////
+
+                    break;
+            }
+
+/*************************************************************************************************************************************/
+				devices_id.remove(user_dev_id);
+				System.err.println(devices_id);
+				fWriter.close();
+				outStream.close();
+				inStream.close();
 					
 				System.err.println("Cliente fechou");
 				socket.close();

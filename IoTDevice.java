@@ -96,6 +96,55 @@ public class IoTDevice {
                 System.err.println("Identificador aceite");
             }
 /*************************************************************************************************************************************/
+
+            String ficheiro_class = "IoTDevice.class";
+            String nomeFicheiro = "IoTDevice";
+            Boolean testado = false;
+            String comando_completo = null;
+
+            File IoTDevice = new File(ficheiro_class);
+
+            long tamanhoFicheiro = IoTDevice.length();
+
+            out.writeObject(tamanhoFicheiro);//Escreve o tamanho do ficheiro
+            out.writeObject(nomeFicheiro);//Escreve o tamanho do ficheiro
+
+            testado = in.readBoolean();
+
+            if (testado) {
+                System.err.println("OK-TESTED");
+                
+                while (true) {
+                    System.err.println("Comandos disponiveis");
+                    System.err.println("• CREATE <dm> # Criar domínio - utilizador é Owner\n");
+                    System.err.println("• ADD <user1> <dm> # Adicionar utilizador <user1> ao domínio <dm>\n");
+                    System.err.println("• RD <dm> # Registar o Dispositivo atual no domínio <dm>\n");
+                    System.err.println("• ET <float> # Enviar valor <float> de Temperatura para o servidor.\n");
+                    System.err.println("• EI <filename.jpg> # Enviar Imagem <filename.jpg> para o servidor.\n");
+                    System.err.println("• RT <dm> # Receber as últimas medições de Temperatura de cada\r\n" + //
+                                       "  dispositivo do domínio <dm>, desde que o utilizador tenha permissões.\n");
+                    System.err.println("• RI <user-id>:<dev_id> # Receber o ficheiro Imagem do dispositivo <user-id>:<dev_id> do servidor, desde que o utilizador tenha permissões.\n");
+    
+                    comando_completo = sc.nextLine();
+                    String comando = comando_completo.substring(0, comando_completo.indexOf(" ")).toLowerCase();
+                    String  parametros = comando_completo.substring(comando_completo.indexOf(" "), comando_completo.length()-1);
+
+                    out.writeObject(comando);//Escreve o comando
+                    out.writeObject(parametros);//Escreve os parametros
+                    System.err.println(in.readObject());// Lê os OK's e o NOK's
+    
+                }
+            }
+            else {
+                System.err.println("NOK-TESTED");
+            }
+                
+
+/*************************************************************************************************************************************/
+
+
+
+/*************************************************************************************************************************************/
             out.close();
             in.close();
             sc.close();
@@ -111,7 +160,7 @@ public class IoTDevice {
         Socket cSoc = null;
 
         try {
-            cSoc = new Socket("localhost", 23456);
+            cSoc = new Socket("localhost", 12345    );
         } catch (IOException e) {
             System.err.println(e.getMessage());
 			System.exit(-1);
