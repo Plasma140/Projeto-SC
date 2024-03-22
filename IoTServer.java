@@ -207,7 +207,6 @@ public class IoTServer{
 								domain = domain.substring(0, domain.indexOf(":"));
 								
 								if (domain.equals(parametros)) {
-									System.err.println(parametros + ":" + domain);
 									domainFounded = true;
 									break;
 								}
@@ -230,7 +229,7 @@ public class IoTServer{
             	    case "add": //////////ADD//////////
 
 						String user_param = parametros.substring(0, parametros.indexOf(" "));
-						String domain_param = parametros.substring(parametros.indexOf(" "));
+						String domain_param = parametros.substring(parametros.indexOf(" ")+1);
 
 						sFile = new Scanner(users);
 
@@ -241,6 +240,7 @@ public class IoTServer{
 						while (sFile.hasNextLine()) {
 							String user_pass_file = sFile.nextLine();
 							String user_file = user_pass_file.substring(0, user_pass_file.indexOf(":"));
+							
 							if (user_file.equals(user_param)) {
 								userFounded = true;
 								break;
@@ -259,15 +259,18 @@ public class IoTServer{
 						else{
 							while (dFile.hasNextLine()) {
 								domain = dFile.nextLine();
+								String ownerDomain = domain.substring(domain.indexOf(":")+1, domain.indexOf("-"));							
 								domain = domain.substring(0, domain.indexOf(":"));
-								String ownerDomain = domain.substring(domain.indexOf(":"), domain.indexOf("-"));							
 
 								if (domain.equals(domain_param)){
 									domainFounded = true;
-								}
-								else if (!user.equals(ownerDomain)) {
-									ownerFounded = true;
-									break;
+									if (user.equals(ownerDomain)) {
+										ownerFounded = true;
+										break;
+									}
+									else {
+										break;
+									}
 								}
 							}
 							dFile.close();
@@ -280,19 +283,19 @@ public class IoTServer{
 								break;
 							}
 							else if (userFounded && domainFounded && ownerFounded) {
-								dFile = new Scanner(domain);
+								dFile = new Scanner(domains);
 
 								StringBuffer s = new StringBuffer();
 
 								while (dFile.hasNextLine()) {
 									domain = dFile.nextLine();
+									System.err.println(domain);
 
 									if (domain.contains(domain_param)) {
-										s.append(domain + user_param + " ");
-										break;
+										s.append(domain + user_param + " \n");
 									}
 									else {
-										s.append(domain);
+										s.append(domain + "\n");
 									}
 								}
 
