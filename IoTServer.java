@@ -175,148 +175,153 @@ public class IoTServer{
 
 				long tamanhoFicheiro = (long) inStream.readObject();//Lê o tamanho do ficheiro
 				String nomeFicheiro = (String) inStream.readObject();//Lê o nome do ficheiro
-
+				Boolean testado = false;
 				//verificação ???
-
-				outStream.writeObject(true);//Escreve que foi atestado 
+				testado = true;
+				outStream.writeObject(testado);//Escreve que foi atestado 
 
 /*************************************************************************************************************************************/
 
-				String comando = (String) inStream.readObject();//Lê o comando
-				String parametros = (String) inStream.readObject();//Lê os parametros
-				String domain = null;
-				
-				String dom = "domains.txt";
-				File domains = new File(dom);
-				Scanner dFile = new Scanner(domains);
-				FileWriter dWriter = new FileWriter(dom, true);
+				while (testado) {
+					String comando = (String) inStream.readObject();//Lê o comando
+					String parametros = (String) inStream.readObject();//Lê os parametros
+					String domain = null;
+					
+					String dom = "domains.txt";
+					File domains = new File(dom);
+					Scanner dFile = new Scanner(domains);
+					FileWriter dWriter = new FileWriter(dom, true);
 
-				switch (comando) {
-                case "create": //////////CREATE//////////
+					switch (comando) {
+            	    case "create": //////////CREATE//////////
 
-					Boolean domainFounded = true;
+						Boolean domainFounded = true;
 
-					if (!dFile.hasNextLine()) {
-						dWriter.write(parametros + ":" + user + "- ");
-						outStream.writeObject("OK");
-					}
-					else {
-						while (dFile.hasNextLine()) {
-							domain = dFile.nextLine();
-							domain = domain.substring(0, domain.indexOf(":"));
-
-							if (domain.equals(parametros)) {
-								break;
-							}
-							else {
-								domainFounded = false;
-							}
-						}
-						if (!domainFounded) {
-							dWriter.write(parametros + ":" + user + "- ");
+						if (!dFile.hasNextLine()) {
+							dWriter.write(parametros + ":" + user + "- \n");
 							outStream.writeObject("OK");
 						}
 						else {
-							outStream.writeObject("NOK");
-						}
-					}
-					dWriter.close();
-					dFile.close();
-                    break;
-                case "add": //////////ADD//////////
-
-					String user_param = parametros.substring(0, parametros.indexOf(" "));
-					String domain_param = parametros.substring(parametros.indexOf(" "));
-
-					sFile = new Scanner(users);
-
-					Boolean userFounded = false;
-					domainFounded = false;
-					Boolean ownerFounded = false;
-
-					while (sFile.hasNextLine()) {
-						String user_pass_file = sFile.nextLine();
-						String user_file = user_pass_file.substring(0, user_pass_file.indexOf(":"));
-						if (user_file.equals(user_param)) {
-							userFounded = true;
-							break;
-						}
-					}
-					sFile.close();
-
-					if (!userFounded){
-						outStream.writeObject("NOUSER # esse Utilizador não existe");
-						break;
-					}
-					else if (!dFile.hasNextLine() && userFounded) {
-						outStream.writeObject("NODM # esse domínio não existe");
-						break;
-					}
-					else{
-						while (dFile.hasNextLine()) {
-							domain = dFile.nextLine();
-							domain = domain.substring(0, domain.indexOf(":"));
-							String ownerDomain = domain.substring(domain.indexOf(":"), domain.indexOf("-"));							
-
-							if (domain.equals(domain_param)){
-								domainFounded = true;
-							}
-							else if (!user.equals(ownerDomain)) {
-								ownerFounded = true;
-								break;
-							}
-						}
-						dFile.close();
-						if (!domainFounded) {
-							outStream.writeObject("NODM # esse domínio não existe");
-							break;
-						}
-						else if (!ownerFounded) {
-							outStream.writeObject("NOPERM # sem permissões");
-							break;
-						}
-						else if (userFounded && domainFounded && ownerFounded) {
-							dFile = new Scanner(domain);
-
-							StringBuffer s = new StringBuffer();
-
 							while (dFile.hasNextLine()) {
 								domain = dFile.nextLine();
-
-								if (domain.contains(domain_param)) {
-									s.append(domain + user_param + " ");
+								domain = domain.substring(0, domain.indexOf(":"));
+								
+								if (domain.equals(parametros)) {
+									System.err.println(parametros + ":" + domain);
+									domainFounded = true;
 									break;
 								}
 								else {
-									s.append(domain);
+									domainFounded = false;
 								}
 							}
-
-							FileWriter d = new FileWriter(dom);
-							d.write(s.toString());
-							d.close();
-
-							outStream.writeObject("OK");
-							dFile.close();
+							if (!domainFounded) {
+								System.err.println(parametros + ":" + user + "- \n");
+								dWriter.write(parametros + ":" + user + "- \n");
+								outStream.writeObject("OK");
+							}
+							else {
+								outStream.writeObject("NOK");
+							}
 						}
-					}
-                    break;
-                case "rd": //////////RD//////////
+						dWriter.close();
+						dFile.close();
+            	        break;
+            	    case "add": //////////ADD//////////
 
-                    break;
-                case "et": //////////ET//////////
+						String user_param = parametros.substring(0, parametros.indexOf(" "));
+						String domain_param = parametros.substring(parametros.indexOf(" "));
 
-                    break;
-                case "ei": //////////EI//////////
+						sFile = new Scanner(users);
 
-                    break;
-                case "rt": //////////RT//////////
+						Boolean userFounded = false;
+						domainFounded = false;
+						Boolean ownerFounded = false;
 
-                    break;
-                case "ri": //////////RI//////////
+						while (sFile.hasNextLine()) {
+							String user_pass_file = sFile.nextLine();
+							String user_file = user_pass_file.substring(0, user_pass_file.indexOf(":"));
+							if (user_file.equals(user_param)) {
+								userFounded = true;
+								break;
+							}
+						}
+						sFile.close();
 
-                    break;
-            }
+						if (!userFounded){
+							outStream.writeObject("NOUSER # esse Utilizador não existe");
+							break;
+						}
+						else if (!dFile.hasNextLine() && userFounded) {
+							outStream.writeObject("NODM # esse domínio não existe");
+							break;
+						}
+						else{
+							while (dFile.hasNextLine()) {
+								domain = dFile.nextLine();
+								domain = domain.substring(0, domain.indexOf(":"));
+								String ownerDomain = domain.substring(domain.indexOf(":"), domain.indexOf("-"));							
+
+								if (domain.equals(domain_param)){
+									domainFounded = true;
+								}
+								else if (!user.equals(ownerDomain)) {
+									ownerFounded = true;
+									break;
+								}
+							}
+							dFile.close();
+							if (!domainFounded) {
+								outStream.writeObject("NODM # esse domínio não existe");
+								break;
+							}
+							else if (!ownerFounded) {
+								outStream.writeObject("NOPERM # sem permissões");
+								break;
+							}
+							else if (userFounded && domainFounded && ownerFounded) {
+								dFile = new Scanner(domain);
+
+								StringBuffer s = new StringBuffer();
+
+								while (dFile.hasNextLine()) {
+									domain = dFile.nextLine();
+
+									if (domain.contains(domain_param)) {
+										s.append(domain + user_param + " ");
+										break;
+									}
+									else {
+										s.append(domain);
+									}
+								}
+
+								FileWriter d = new FileWriter(dom);
+								d.write(s.toString());
+								d.close();
+
+								outStream.writeObject("OK");
+								dFile.close();
+							}
+						}
+            	        break;
+            	    case "rd": //////////RD//////////
+
+            	        break;
+            	    case "et": //////////ET//////////
+
+            	        break;
+            	    case "ei": //////////EI//////////
+
+            	        break;
+            	    case "rt": //////////RT//////////
+
+            	        break;
+            	    case "ri": //////////RI//////////
+
+            	        break;
+            		}
+				}
 
 /*************************************************************************************************************************************/
 				devices_id.remove(user_dev_id);

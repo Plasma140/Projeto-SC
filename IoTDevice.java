@@ -25,7 +25,7 @@ public class IoTDevice {
             Scanner sc = new Scanner(System.in);
 
         try {
-            cSoc = new Socket("localhost", 23456);
+            cSoc = new Socket("localhost", 12345);
 
             ObjectInputStream in = new ObjectInputStream(cSoc.getInputStream());
             ObjectOutputStream out = new ObjectOutputStream(cSoc.getOutputStream());
@@ -109,30 +109,34 @@ public class IoTDevice {
             out.writeObject(tamanhoFicheiro);//Escreve o tamanho do ficheiro
             out.writeObject(nomeFicheiro);//Escreve o tamanho do ficheiro
 
-            testado = in.readBoolean();
+            testado = (Boolean) in.readObject();
 
             if (testado) {
-                System.err.println("OK-TESTED");
+                System.err.println("OK-TESTED\n");
                 
                 while (true) {
                     System.err.println("Comandos disponiveis");
-                    System.err.println("• CREATE <dm> # Criar domínio - utilizador é Owner\n");
-                    System.err.println("• ADD <user1> <dm> # Adicionar utilizador <user1> ao domínio <dm>\n");
-                    System.err.println("• RD <dm> # Registar o Dispositivo atual no domínio <dm>\n");
-                    System.err.println("• ET <float> # Enviar valor <float> de Temperatura para o servidor.\n");
-                    System.err.println("• EI <filename.jpg> # Enviar Imagem <filename.jpg> para o servidor.\n");
-                    System.err.println("• RT <dm> # Receber as últimas medições de Temperatura de cada\r\n" + //
-                                       "  dispositivo do domínio <dm>, desde que o utilizador tenha permissões.\n");
-                    System.err.println("• RI <user-id>:<dev_id> # Receber o ficheiro Imagem do dispositivo <user-id>:<dev_id> do servidor, desde que o utilizador tenha permissões.\n");
+                    System.err.println("- CREATE <dm> # Criar domínio - utilizador é Owner");
+                    System.err.println("- ADD <user1> <dm> # Adicionar utilizador <user1> ao domínio <dm>");
+                    System.err.println("- RD <dm> # Registar o Dispositivo atual no domínio <dm>");
+                    System.err.println("- ET <float> # Enviar valor <float> de Temperatura para o servidor.");
+                    System.err.println("- EI <filename.jpg> # Enviar Imagem <filename.jpg> para o servidor.");
+                    System.err.println("- RT <dm> # Receber as últimas medições de Temperatura de cada\r" + //
+                                       "  dispositivo do domínio <dm>, desde que o utilizador tenha permissões.");
+                    System.err.println("- RI <user-id>:<dev_id> # Receber o ficheiro Imagem do dispositivo <user-id>:<dev_id> do servidor, desde que o utilizador tenha permissões.");
     
                     comando_completo = sc.nextLine();
                     String comando = comando_completo.substring(0, comando_completo.indexOf(" ")).toLowerCase();
-                    String  parametros = comando_completo.substring(comando_completo.indexOf(" "), comando_completo.length()-1);
+                    String  parametros = comando_completo.substring(comando_completo.indexOf(" ")+1, comando_completo.length());
 
+                    if (comando.toLowerCase().equals("create") && parametros.equals(null)) {
+                        System.err.println("Por favor inserir o comando corretamente");
+                    }
+                    else {
                     out.writeObject(comando);//Escreve o comando
                     out.writeObject(parametros);//Escreve os parametros
                     System.err.println(in.readObject());// Lê os OK's e o NOK's
-    
+                    }
                 }
             }
             else {
