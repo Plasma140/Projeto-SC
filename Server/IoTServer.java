@@ -1,3 +1,4 @@
+package Server;
 /***************************************************************************
 *   Seguranca e Confiabilidade 2020/21
 *
@@ -82,7 +83,7 @@ public class IoTServer{
 				Boolean userFound = false;
 				String dev_id = null;
 
-				String f = "users.txt";
+				String f = "Server/users.txt";
 				File users = new File(f);
 				Scanner sFile = new Scanner(users);
 				FileWriter fWriter = new FileWriter(f, true);
@@ -172,10 +173,32 @@ public class IoTServer{
 				}
 				System.err.println(devices_id);
 /*************************************************************************************************************************************/
+				String app = "Server/app.txt";
+				File apps = new File(app);
+				Scanner aFile = new Scanner(apps);
+				FileWriter aWriter = new FileWriter(app, true);
 
-				long tamanhoFicheiro = (long) inStream.readObject();//Lê o tamanho do ficheiro
+				String tamanhoFicheiro = (String) inStream.readObject();//Lê o tamanho do ficheiro
 				String nomeFicheiro = (String) inStream.readObject();//Lê o nome do ficheiro
 				Boolean testado = false;
+				
+				if (!aFile.hasNextLine()) {
+					aWriter.write(nomeFicheiro + ":" + tamanhoFicheiro);
+					testado = true;
+				}
+				else {
+					while (aFile.hasNextLine()) {
+						String line = aFile.nextLine();
+						String nomeF = line.substring(0, line.indexOf(":"));
+						String tamanhoF = line.substring(line.indexOf(":") + 1, line.length());
+						if (nomeF.equals(nomeFicheiro) && tamanhoF.equals(tamanhoFicheiro)) {
+							aWriter.write(nomeFicheiro + ":" + tamanhoFicheiro);
+							testado = true;
+						}
+					}
+					aFile.close();
+					aWriter.close();
+				}
 				//verificação ???
 				testado = true;
 				outStream.writeObject(testado);//Escreve que foi atestado 
@@ -187,7 +210,7 @@ public class IoTServer{
 					String parametros = (String) inStream.readObject();//Lê os parametros
 					String domain = null;
 					
-					String dom = "domains.txt";
+					String dom = "Server/domains.txt";
 					File domains = new File(dom);
 					Scanner dFile = new Scanner(domains);
 					FileWriter dWriter = new FileWriter(dom, true);
@@ -346,7 +369,7 @@ public class IoTServer{
 
 		private void create (String user, String parametros, ObjectOutputStream outStream) throws IOException{
 
-			String dom = "domains.txt";
+			String dom = "Server/domains.txt";
 			File domains = new File(dom);
 			Scanner dFile = new Scanner(domains);
 			FileWriter dWriter = new FileWriter(dom, true);
@@ -385,7 +408,7 @@ public class IoTServer{
 
 		private void add (String user, String parametros, ObjectOutputStream outStream) throws IOException{
 
-			String dom = "domains.txt";
+			String dom = "Server/domains.txt";
 			File domains = new File(dom);
 			Scanner dFile = new Scanner(domains);
 
@@ -394,7 +417,7 @@ public class IoTServer{
 			String user_param = parametros.substring(0, parametros.indexOf(" "));
 			String domain_param = parametros.substring(parametros.indexOf(" ")+1);
 
-			String f = "users.txt";
+			String f = "Server/users.txt";
 			File users = new File(f);
 			Scanner sFile = new Scanner(users);
 

@@ -1,3 +1,4 @@
+package Client;
 
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
@@ -104,7 +105,7 @@ public class IoTDevice {
 
             File IoTDevice = new File(ficheiro_class);
 
-            long tamanhoFicheiro = IoTDevice.length();
+            String tamanhoFicheiro = Long.toString(IoTDevice.length());
 
             out.writeObject(tamanhoFicheiro);//Escreve o tamanho do ficheiro
             out.writeObject(nomeFicheiro);//Escreve o tamanho do ficheiro
