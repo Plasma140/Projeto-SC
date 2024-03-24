@@ -1,4 +1,3 @@
-package Server;
 /***************************************************************************
 *   Seguranca e Confiabilidade 2020/21
 *
@@ -83,7 +82,7 @@ public class IoTServer{
 				Boolean userFound = false;
 				String dev_id = null;
 
-				String f = "Server/users.txt";
+				String f = "users.txt";
 				File users = new File(f);
 				Scanner sFile = new Scanner(users);
 				FileWriter fWriter = new FileWriter(f, true);
@@ -173,32 +172,10 @@ public class IoTServer{
 				}
 				System.err.println(devices_id);
 /*************************************************************************************************************************************/
-				String app = "Server/app.txt";
-				File apps = new File(app);
-				Scanner aFile = new Scanner(apps);
-				FileWriter aWriter = new FileWriter(app, true);
 
-				String tamanhoFicheiro = (String) inStream.readObject();//Lê o tamanho do ficheiro
+				long tamanhoFicheiro = (long) inStream.readObject();//Lê o tamanho do ficheiro
 				String nomeFicheiro = (String) inStream.readObject();//Lê o nome do ficheiro
 				Boolean testado = false;
-				
-				if (!aFile.hasNextLine()) {
-					aWriter.write(nomeFicheiro + ":" + tamanhoFicheiro);
-					testado = true;
-				}
-				else {
-					while (aFile.hasNextLine()) {
-						String line = aFile.nextLine();
-						String nomeF = line.substring(0, line.indexOf(":"));
-						String tamanhoF = line.substring(line.indexOf(":") + 1, line.length());
-						if (nomeF.equals(nomeFicheiro) && tamanhoF.equals(tamanhoFicheiro)) {
-							aWriter.write(nomeFicheiro + ":" + tamanhoFicheiro);
-							testado = true;
-						}
-					}
-					aFile.close();
-					aWriter.close();
-				}
 				//verificação ???
 				testado = true;
 				outStream.writeObject(testado);//Escreve que foi atestado 
@@ -210,7 +187,7 @@ public class IoTServer{
 					String parametros = (String) inStream.readObject();//Lê os parametros
 					String domain = null;
 					
-					String dom = "Server/domains.txt";
+					String dom = "domains.txt";
 					File domains = new File(dom);
 					Scanner dFile = new Scanner(domains);
 					FileWriter dWriter = new FileWriter(dom, true);
@@ -221,7 +198,7 @@ public class IoTServer{
 						create(user, parametros, outStream);
 						//Boolean domainFounded = true;
 //
-						//if (!dFile.hasNextLine()) {
+						//if (!+.hasNextLine()) {
 						//	dWriter.write(parametros + ":" + user + "- \n");
 						//	outStream.writeObject("OK");
 						//}
@@ -251,90 +228,150 @@ public class IoTServer{
 						//dFile.close();
             	        break;
             	    case "add": //////////ADD//////////////////////////////////////////////////////////////////////////////////////////
+						// add(user, parametros, outStream);
+						// String user_param = parametros.substring(0, parametros.indexOf(" "));
+						// String domain_param = parametros.substring(parametros.indexOf(" ")+1);
 
-						add(user, parametros, outStream);
-						//String user_param = parametros.substring(0, parametros.indexOf(" "));
-						//String domain_param = parametros.substring(parametros.indexOf(" ")+1);
-//
-						//sFile = new Scanner(users);
-//
-						//Boolean userFounded = false;
-						//Boolean domainFounded = false;
-						//Boolean ownerFounded = false;
-//
-						//while (sFile.hasNextLine()) {
-						//	String user_pass_file = sFile.nextLine();
-						//	String user_file = user_pass_file.substring(0, user_pass_file.indexOf(":"));
-//
-						//	if (user_file.equals(user_param)) {
-						//		userFounded = true;
-						//		break;
-						//	}
-						//}
-						//sFile.close();
-//
-						//if (!userFounded){
-						//	outStream.writeObject("NOUSER # esse Utilizador não existe");
-						//	break;
-						//}
-						//else if (!dFile.hasNextLine() && userFounded) {
-						//	outStream.writeObject("NODM # esse domínio não existe");
-						//	break;
-						//}
-						//else{
-						//	while (dFile.hasNextLine()) {
-						//		domain = dFile.nextLine();
-						//		String ownerDomain = domain.substring(domain.indexOf(":")+1, domain.indexOf("-"));							
-						//		domain = domain.substring(0, domain.indexOf(":"));
-//
-						//		if (domain.equals(domain_param)){
-						//			domainFounded = true;
-						//			if (user.equals(ownerDomain)) {
-						//				ownerFounded = true;
-						//				break;
-						//			}
-						//			else {
-						//				break;
-						//			}
-						//		}
-						//	}
-						//	dFile.close();
-						//	if (!domainFounded) {
-						//		outStream.writeObject("NODM # esse domínio não existe");
-						//		break;
-						//	}
-						//	else if (!ownerFounded) {
-						//		outStream.writeObject("NOPERM # sem permissões");
-						//		break;
-						//	}
-						//	else if (userFounded && domainFounded && ownerFounded) {
-						//		dFile = new Scanner(domains);
-//
-						//		StringBuffer s = new StringBuffer();
-//
-						//		while (dFile.hasNextLine()) {
-						//			domain = dFile.nextLine();
-						//			System.err.println(domain);
-//
-						//			if (domain.contains(domain_param)) {
-						//				s.append(domain + user_param + " \n");
-						//			}
-						//			else {
-						//				s.append(domain + "\n");
-						//			}
-						//		}
-//
-						//		FileWriter d = new FileWriter(dom);
-						//		d.write(s.toString());
-						//		d.close();
-//
-						//		outStream.writeObject("OK");
-						//		dFile.close();
-						//	}
-						//}
+						// sFile = new Scanner(users);
+
+						// Boolean userFounded = false;
+						// Boolean domainFounded = false;
+						// Boolean ownerFounded = false;
+
+						// while (sFile.hasNextLine()) {
+						// 	String user_pass_file = sFile.nextLine();
+						// 	String user_file = user_pass_file.substring(0, user_pass_file.indexOf(":"));
+
+						// 	if (user_file.equals(user_param)) {
+						// 		userFounded = true;
+						// 		break;
+						// 	}
+						// }
+						// sFile.close();
+
+						// if (!userFounded){
+						// 	outStream.writeObject("NOUSER # esse Utilizador não existe");
+						// 	break;
+						// }
+						// else if (!dFile.hasNextLine() && userFounded) {
+						// 	outStream.writeObject("NODM # esse domínio não existe");
+						// 	break;
+						// }
+						// else{
+						// 	while (dFile.hasNextLine()) {
+						// 		domain = dFile.nextLine();
+						// 		String ownerDomain = domain.substring(domain.indexOf(":")+1, domain.indexOf("-"));							
+						// 		domain = domain.substring(0, domain.indexOf(":"));
+
+						// 		if (domain.equals(domain_param)){
+						// 			domainFounded = true;
+						// 			if (user.equals(ownerDomain)) {
+						// 				ownerFounded = true;
+						// 				break;
+						// 			}
+						// 			else {
+						// 				break;
+						// 			}
+						// 		}
+						// 	}
+						// 	dFile.close();
+						// 	if (!domainFounded) {
+						// 		outStream.writeObject("NODM # esse domínio não existe");
+						// 		break;
+						// 	}
+						// 	else if (!ownerFounded) {
+						// 		outStream.writeObject("NOPERM # sem permissões");
+						// 		break;
+						// 	}
+						// 	else if (userFounded && domainFounded && ownerFounded) {
+						// 		dFile = new Scanner(domains);
+
+						// 		StringBuffer s = new StringBuffer();
+
+						// 		while (dFile.hasNextLine()) {
+						// 			domain = dFile.nextLine();
+						// 			System.err.println(domain);
+
+						// 			if (domain.contains(domain_param)) {
+						// 				s.append(domain + user_param + " \n");
+						// 			}
+						// 			else {
+						// 				s.append(domain + "\n");
+						// 			}
+						// 		}
+
+						// 		FileWriter d = new FileWriter(dom);
+						// 		d.write(s.toString());
+						// 		d.close();
+
+						// 		outStream.writeObject("OK");
+						// 		dFile.close();
+						// 	}
+						// }
             	        break;
             	    case "rd": //////////RD////////////////////////////////////////////////////////////////////////////////////////////////////
+						
 
+						// if (!dFile.hasNextLine()) {
+						// 	outStream.writeObject("NODM # esse domínio não existe");
+						// 	break;
+						// }
+
+						// String user_parametro = parametros.substring(0, parametros.indexOf(" "));
+						// String domain_parametro = parametros.substring(parametros.indexOf(" ")+1);
+						// String device_parametro = parametros.substring(parametros.indexOf(" ")+2);	//nao percebi onde vou buscar o device					
+
+						// Boolean contains_user = false;
+						// Boolean domainFounded1 = false;
+
+						// while (dFile.hasNextLine()) {
+						// 	domain = dFile.nextLine();
+						// 	domain = domain.substring(0, domain.indexOf(":"));
+						// 	String utilizadores = domain.substring(domain.indexOf("- "));
+						// 	String [] names = utilizadores.split(" ");
+
+
+						// 	if (domain.equals(domain_parametro)){
+						// 		domainFounded1 = true;
+						// 		for(String name1 : names) {
+						// 			if (name1.equals(user_parametro)) {
+						// 				contains_user = true;
+						// 				break;
+						// 			}
+						// 		}
+						// 	}
+						// 	dFile.close();
+						// 	if (!domainFounded1) {
+						// 		outStream.writeObject("NODM # esse domínio não existe");
+						// 		break;
+						// 	} else if (!contains_user) {
+						// 		outStream.writeObject("NOPERM # sem permissões");
+						// 	}else if (contains_user && domainFounded1 ) {
+						// 		dFile = new Scanner(domains);
+
+						// 		StringBuffer s = new StringBuffer();
+
+						// 		while (dFile.hasNextLine()) {
+						// 			domain = dFile.nextLine();
+						// 			System.err.println(domain);
+
+						// 			if (domain.contains(domain_parametro)) {
+						// 				s.append(domain + user_parametro + device_parametro + " \n");
+						// 			}
+						// 			else {
+						// 				s.append(domain + "\n");
+						// 			}
+									
+						// 		FileWriter d = new FileWriter(dom);
+						// 		d.write(s.toString());
+						// 		d.close();
+
+						// 		outStream.writeObject("OK");
+						// 		dFile.close();
+						// 		}
+						// 	}
+		
+						// }
             	        break;
             	    case "et": //////////ET////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -369,7 +406,7 @@ public class IoTServer{
 
 		private void create (String user, String parametros, ObjectOutputStream outStream) throws IOException{
 
-			String dom = "Server/domains.txt";
+			String dom = "domains.txt";
 			File domains = new File(dom);
 			Scanner dFile = new Scanner(domains);
 			FileWriter dWriter = new FileWriter(dom, true);
@@ -408,7 +445,7 @@ public class IoTServer{
 
 		private void add (String user, String parametros, ObjectOutputStream outStream) throws IOException{
 
-			String dom = "Server/domains.txt";
+			String dom = "domains.txt";
 			File domains = new File(dom);
 			Scanner dFile = new Scanner(domains);
 
@@ -417,7 +454,7 @@ public class IoTServer{
 			String user_param = parametros.substring(0, parametros.indexOf(" "));
 			String domain_param = parametros.substring(parametros.indexOf(" ")+1);
 
-			String f = "Server/users.txt";
+			String f = "users.txt";
 			File users = new File(f);
 			Scanner sFile = new Scanner(users);
 
@@ -500,5 +537,7 @@ public class IoTServer{
 
 
 		}
+
+		
 	}
 }
