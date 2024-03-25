@@ -129,15 +129,29 @@ public class IoTDevice {
                     comando_completo = sc.nextLine();
                     String comando = comando_completo.substring(0, comando_completo.indexOf(" ")).toLowerCase();
                     String  parametros = comando_completo.substring(comando_completo.indexOf(" ")+1, comando_completo.length());
+                    if (comando.equals("et")) {
+                        try {
+                            Float parametro = Float.parseFloat(parametros);
 
-                    if (comando.toLowerCase().equals("create") && parametros.equals(null)) {
-                        System.err.println("Por favor inserir o comando corretamente");
+                            out.writeObject(comando);//Escreve o comando
+                            out.writeObject(parametros);//Escreve os parametros
+                            System.err.println(in.readObject());// Lê os OK's e o NOK's
+
+                        } catch (NumberFormatException e) {
+                            System.err.println("NOK");
+                        }
                     }
                     else {
-                    out.writeObject(comando);//Escreve o comando
-                    out.writeObject(parametros);//Escreve os parametros
-                    System.err.println(in.readObject());// Lê os OK's e o NOK's
+                        if (comando.toLowerCase().equals("create") && parametros.equals(null)) {
+                            System.err.println("Por favor inserir o comando corretamente");
+                        }
+                        else {
+                        out.writeObject(comando);//Escreve o comando
+                        out.writeObject(parametros);//Escreve os parametros
+                        System.err.println(in.readObject());// Lê os OK's e o NOK's
+                        }
                     }
+                    
                 }
             }
             else {

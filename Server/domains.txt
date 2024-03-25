@@ -1,4 +1,4 @@
-Room1:andre- belo andrebelo - 
-Room2:belo- andrebelo - 
+Room1:andre- belo andrebelo - andre:1,23.56 
+Room2:belo- andrebelo - belo:1,23 andre:1,23.56 andrebelo:1, 
 Room3:andrebelo- - 
 Room4:andre- - 
