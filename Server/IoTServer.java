@@ -20,6 +20,10 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.util.ArrayList;
 import java.util.Scanner;
+import java.awt.image.BufferedImage;
+import javax.imageio.ImageIO;
+
+import javax.imageio.ImageIO;
 
 //Servidor myServer
 
@@ -535,8 +539,24 @@ public class IoTServer{
 			outStream.writeObject("OK");
 		}
 
-		private void ei (String parametro, ObjectOutputStream outStream) throws IOException {
+		private void ei (String parametro, String image, ObjectOutputStream outStream) throws IOException {
 
+			//not sure acerca de tudo isto mas nao sei o que dar se ele nao tiver a imagem
+			//ou como obter a imagem
+			String dom = "Server";
+			try{
+				File ficheiro = new File(image);
+				BufferedImage imagem = ImageIO.read(ficheiro);
+
+
+				File destino = new File(dom, ficheiro.getName());
+				ImageIO.write(imagem, "jpg", destino);
+				outStream.writeObject("OK");
+			}catch(Exception e){
+				e.printStackTrace();
+			}
+				
+			
 		}
 
 		private void rt (String parametro, ObjectOutputStream outStream) throws IOException {
