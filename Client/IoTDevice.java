@@ -122,8 +122,7 @@ public class IoTDevice {
                     System.err.println("- RD <dm> # Registar o Dispositivo atual no domínio <dm>");
                     System.err.println("- ET <float> # Enviar valor <float> de Temperatura para o servidor.");
                     System.err.println("- EI <filename.jpg> # Enviar Imagem <filename.jpg> para o servidor.");
-                    System.err.println("- RT <dm> # Receber as últimas medições de Temperatura de cada\r" + //
-                                       "  dispositivo do domínio <dm>, desde que o utilizador tenha permissões.");
+                    System.err.println("- RT <dm> # Receber as últimas medições de Temperatura de cada dispositivo do domínio <dm>, desde que o utilizador tenha permissões.");
                     System.err.println("- RI <user-id>:<dev_id> # Receber o ficheiro Imagem do dispositivo <user-id>:<dev_id> do servidor, desde que o utilizador tenha permissões.");
     
                     comando_completo = sc.nextLine();

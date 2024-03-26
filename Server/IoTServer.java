@@ -207,6 +207,7 @@ public class IoTServer{
 				while (testado) {
 					String comando = (String) inStream.readObject();//Lê o comando
 					String parametros = (String) inStream.readObject();//Lê os parametros
+					String param[] = parametros.split(" ");
 					//String domain = null;
 					//
 					//String dom = "Server/domains.txt";
@@ -216,38 +217,69 @@ public class IoTServer{
 
 					switch (comando) {
             	    case "create": //////////CREATE////////////////////////////////////////////////////////////////////////////////////////////////////
-						
-						create(user, parametros, outStream);
 
+						if (param.length == 1) {
+							create(user, parametros, outStream);
+						}
+						else {
+							outStream.writeObject("NOK Por favor inserir os parametros corretamente");
+						}
             	        break;
             	    case "add": //////////ADD//////////////////////////////////////////////////////////////////////////////////////////
 
-						String param[] = parametros.split(" ");
 						if (param.length == 2) {
 							add(user, parametros, outStream);
 						}
 						else {
 							outStream.writeObject("NOK Por favor inserir os parametros corretamente");
 						}
-            	        
 						break;
             	    case "rd": //////////RD////////////////////////////////////////////////////////////////////////////////////////////////////
 						
-						rd(user, parametros, user_dev_id, outStream);
-						
+						if (param.length == 1) {
+							rd(user, parametros, user_dev_id, outStream);
+						}
+						else {
+							outStream.writeObject("NOK Por favor inserir os parametros corretamente");
+						}
             	        break;
             	    case "et": //////////ET////////////////////////////////////////////////////////////////////////////////////////////////////
 
-						et(parametros, user_dev_id, outStream);
-
+						if (param.length == 1) {
+							et(parametros, user_dev_id, outStream);
+						}
+						else {
+							outStream.writeObject("NOK Por favor inserir os parametros corretamente");
+						}
             	        break;
             	    case "ei": //////////EI////////////////////////////////////////////////////////////////////////////////////////////////////
 
+						if (param.length == 1) {
+							
+						}
+						else {
+							outStream.writeObject("NOK Por favor inserir os parametros corretamente");
+						}
+						
             	        break;
             	    case "rt": //////////RT////////////////////////////////////////////////////////////////////////////////////////////////////
+						
+						if (param.length == 1) {
+							rt(user, parametros, outStream);
+						}
+						else {
+							outStream.writeObject("NOK Por favor inserir os parametros corretamente");
+						}
 
             	        break;
             	    case "ri": //////////RI////////////////////////////////////////////////////////////////////////////////////////////////////
+
+					if (param.length == 1) {
+						
+					}
+					else {
+						outStream.writeObject("NOK Por favor inserir os parametros corretamente");
+					}
 
             	        break;
             		}
@@ -539,8 +571,93 @@ public class IoTServer{
 
 		}
 
-		private void rt (String parametro, ObjectOutputStream outStream) throws IOException {
+		private void rt (String user, String parametro, ObjectOutputStream outStream) throws IOException {
+			String dom = "Server/domains.txt";
+			File domains = new File(dom);
+			Scanner dFile = new Scanner(domains);
 
+			String domain = null;
+			String ownerDomain = null;
+			String dUsers = null;
+			String devices = null;
+
+			Boolean domainFounded = true;
+			Boolean ownerFounded = false;
+			
+			if (!dFile.hasNextLine()) {
+				outStream.writeObject("NODM # esse domínio não existe");
+				dFile.close();
+				return;
+			}
+			else {
+				while (dFile.hasNextLine()) {
+					domain = dFile.nextLine();
+					ownerDomain = domain.substring(domain.indexOf(":")+1, domain.indexOf("-"));							
+					domain = domain.substring(0, domain.indexOf(":"));
+				
+					if (domain.equals(parametro)){
+						domainFounded = true;
+						if (user.equals(ownerDomain)) {
+							ownerFounded = true;
+							break;
+						}
+						else {
+							break;
+						}
+					}
+				}
+				dFile.close();
+				if (!domainFounded) {
+					outStream.writeObject("NODM # esse domínio não existe");
+					return;
+				}
+				else if (!ownerFounded) {
+					outStream.writeObject("NOPERM # sem permissões");
+					return;
+				}
+				else if (ownerFounded && domainFounded ) {
+					dFile = new Scanner(domains);
+				
+					StringBuffer s = new StringBuffer();
+				
+					while (dFile.hasNextLine()) {
+						domain = dFile.nextLine();
+						ownerDomain = domain.substring(domain.indexOf(":")+1, domain.indexOf("-"));
+						dUsers = domain.substring(domain.indexOf("-")+1, domain.lastIndexOf('-'));
+						devices = domain.substring(domain.lastIndexOf('-')+1);
+						domain = domain.substring(0, domain.indexOf(":"));
+					
+						String[] devs = devices.split(" ");
+						StringBuilder sb = new StringBuilder();
+						if (domain.equals(parametro)) {
+							
+							for (String dev : devs) {
+								if (dev.length() != dev.indexOf(",")) {
+									sb.append(dev + " ");
+								}
+							}
+							s.append(domain + ":" + sb.toString() + "\n");
+						}
+					}
+					dFile.close();
+				
+					String temperaturas = "Server/files/temps.txt";
+					File temps = new File(temperaturas);
+					FileWriter t = new FileWriter(temperaturas);
+					t.write(s.toString());
+					t.close();
+				
+					if (temps.length() == 0) {
+						outStream.writeObject("NODATA # não existem dispositivos com temperaturas neste dominio");
+					}
+					else {
+						outStream.writeObject("OK");
+					}
+				}
+			}
+
+			dFile.close();
+			outStream.writeObject("OK");
 		}
 
 		private void ri (String parametro, ObjectOutputStream outStream) throws IOException {
