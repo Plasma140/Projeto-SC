@@ -258,12 +258,12 @@ public class IoTServer{
             	    case "ri": //////////RI////////////////////////////////////////////////////////////////////////////////////////////////////
 
 						if (param.length == 1) {
-							
+
 						}
 						else {
 							outStream.writeObject("NOK Por favor inserir os parametros corretamente");
 						}
-					
+
             	    	break;
             		}
 				}
@@ -608,14 +608,17 @@ public class IoTServer{
 				}
 				dFile.close();
 				if (!domainFounded) {
+					outStream.writeObject(false); //validate
 					outStream.writeObject("NODM # esse domínio não existe");
 					return;
 				}
 				else if (!ownerFounded) {
+					outStream.writeObject(false); //validate
 					outStream.writeObject("NOPERM # sem permissões");
 					return;
 				}
 				else if (ownerFounded && domainFounded ) {
+					outStream.writeObject(true); //validate
 					dFile = new Scanner(domains);
 				
 					StringBuffer s = new StringBuffer();
@@ -646,6 +649,7 @@ public class IoTServer{
 					t.close();
 				
 					if (temps.length() == 0) {
+						outStream.writeObject(false); //validate
 						outStream.writeObject("NODATA # não existem dispositivos com temperaturas neste dominio");
 					}
 					else {

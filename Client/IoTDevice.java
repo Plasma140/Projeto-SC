@@ -145,19 +145,21 @@ public class IoTDevice {
 
                         out.writeObject(comando);//Escreve o comando
                         out.writeObject(parametros);//Escreve os parametros
-                        
-                        int tempSize = in.readInt();
-                        
-                        byte[] streamImagem = in.readNBytes(tempSize);
-                        
-                        File temps = new File("Client/temps.txt");
-                        OutputStream os = new FileOutputStream(temps);
-                        os.write(streamImagem);
+
+                        Boolean validate = (Boolean) in.readObject();
+                        if (validate) {
+                            int tempSize = in.readInt();
+                            
+                            byte[] streamImagem = in.readNBytes(tempSize);
+                            
+                            File temps = new File("Client/temps.txt");
+                            OutputStream os = new FileOutputStream(temps);
+                            os.write(streamImagem);
+                            os.close();
+                        }
 
                         System.err.println((String) in.readObject());// Lê os OK's e o NOK's
                         
-                        os.close();
-                        in.close();
                     }
                     else {
                         if (comando.toLowerCase().equals("create") && parametros.equals(null)) {
