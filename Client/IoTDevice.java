@@ -140,6 +140,25 @@ public class IoTDevice {
                             System.err.println("NOK");
                         }
                     }
+                    else if (comando.equals("rt")) {
+
+                        out.writeObject(comando);//Escreve o comando
+                        out.writeObject(parametros);//Escreve os parametros
+                        System.err.println(in.readObject());// Lê os OK's e o NOK's
+
+                        String file = "Client/temps.txt";
+                        FileOutputStream o = new FileOutputStream(file);
+
+                        File f = new File (file);
+                        FileInputStream inp = new FileInputStream(f);
+                        InputStream input = new BufferedInputStream(inp);
+
+
+                        byte[] buffer = new byte[1024];
+                        int bytesRead = inp.read(buffer);
+
+                        o.write(buffer, 0, buffer.length);
+                    }
                     else {
                         if (comando.toLowerCase().equals("create") && parametros.equals(null)) {
                             System.err.println("Por favor inserir o comando corretamente");
@@ -150,7 +169,6 @@ public class IoTDevice {
                         System.err.println(in.readObject());// Lê os OK's e o NOK's
                         }
                     }
-                    
                 }
             }
             else {

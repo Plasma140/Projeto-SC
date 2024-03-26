@@ -30,6 +30,7 @@ import javax.imageio.ImageIO;
 public class IoTServer{
 
 	private static ArrayList<String> devices_id;
+	private static Socket inSoc;;
 
 	public static void main(String[] args) {
 		System.out.println("servidor: main");
@@ -51,7 +52,7 @@ public class IoTServer{
          
 		while(true) {
 			try {
-				Socket inSoc = sSoc.accept();
+				inSoc = sSoc.accept();
 				ServerThread newServerThread = new ServerThread(inSoc);
 				newServerThread.start();
 		    }
@@ -91,22 +92,6 @@ public class IoTServer{
 				File users = new File(f);
 				Scanner sFile = new Scanner(users);
 				FileWriter fWriter = new FileWriter(f, true);
-
-				//File write = new File("Ficheiro_Server-Client");
-            	//FileOutputStream out = new FileOutputStream(write);
-            	//OutputStream outStream = new BufferedOutputStream(out);
-//
-				//File read = new File("Ficheiro_Client-Server");
-            	//FileInputStream in = new FileInputStream(read);
-            	//InputStream inStream = new BufferedInputStream(in);
-			//
-				//byte[] bufferIn = new byte[1024];
-                //int bytesRead;
-//
-				//while ((bytesRead = inStream.read(bufferIn)) != -1) {
-				//	String data = new String(bufferIn, 0, bytesRead);
-				//	System.err.println(data);
-				//}
 
 				user = (String)inStream.readObject();//Lê o user
 				passwd = (String)inStream.readObject();//Lê a pass
@@ -316,7 +301,7 @@ public class IoTServer{
 			Boolean domainFounded = true;
 
 			if (!dFile.hasNextLine()) {
-				dWriter.write(parametros + ":" + user + "- -\n");
+				dWriter.write(parametros + ":" + user + "- - \n");
 				outStream.writeObject("OK");
 			}
 			else {
@@ -333,7 +318,7 @@ public class IoTServer{
 					}
 				}
 				if (!domainFounded) {
-					dWriter.write(parametros + ":" + user + "- -\n");
+					dWriter.write(parametros + ":" + user + "- - \n");
 					outStream.writeObject("OK");
 				}
 				else {
@@ -502,7 +487,7 @@ public class IoTServer{
 					domain = domain.substring(0, domain.indexOf(":"));
 					
 					if (domain.contains(parametro)) {
-						s.append(domain + ":" + ownerDomain + "-" + dUsers + "-" + devices + user_dev_id + " \n");
+						s.append(domain + ":" + ownerDomain + "-" + dUsers + "-" + devices + user_dev_id + ", \n");
 					}
 					else {
 						s.append(domain + ":" + ownerDomain + "-" + dUsers + "-" + devices + "\n");
@@ -600,7 +585,6 @@ public class IoTServer{
 
 			String domain = null;
 			String ownerDomain = null;
-			String dUsers = null;
 			String devices = null;
 
 			Boolean domainFounded = true;
@@ -645,14 +629,12 @@ public class IoTServer{
 					while (dFile.hasNextLine()) {
 						domain = dFile.nextLine();
 						ownerDomain = domain.substring(domain.indexOf(":")+1, domain.indexOf("-"));
-						dUsers = domain.substring(domain.indexOf("-")+1, domain.lastIndexOf('-'));
 						devices = domain.substring(domain.lastIndexOf('-')+1);
 						domain = domain.substring(0, domain.indexOf(":"));
 					
 						String[] devs = devices.split(" ");
 						StringBuilder sb = new StringBuilder();
 						if (domain.equals(parametro)) {
-							
 							for (String dev : devs) {
 								if (dev.length() != dev.indexOf(",")) {
 									sb.append(dev + " ");
@@ -673,6 +655,17 @@ public class IoTServer{
 						outStream.writeObject("NODATA # não existem dispositivos com temperaturas neste dominio");
 					}
 					else {
+						FileInputStream fis = new FileInputStream(temperaturas);
+						BufferedInputStream out = new BufferedInputStream(fis);
+
+						OutputStream os = inSoc.getOutputStream();
+
+						byte[] buffer = new byte[1024];
+
+						os.write(buffer, 0, buffer.length);
+						
+						os.close();
+						out.close();
 						outStream.writeObject("OK");
 					}
 				}
