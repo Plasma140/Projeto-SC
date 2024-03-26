@@ -7,6 +7,7 @@ package Server;
 
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
+import java.io.DataOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -30,7 +31,6 @@ import javax.imageio.ImageIO;
 public class IoTServer{
 
 	private static ArrayList<String> devices_id;
-	private static Socket inSoc;;
 
 	public static void main(String[] args) {
 		System.out.println("servidor: main");
@@ -52,7 +52,7 @@ public class IoTServer{
          
 		while(true) {
 			try {
-				inSoc = sSoc.accept();
+				Socket inSoc = sSoc.accept();
 				ServerThread newServerThread = new ServerThread(inSoc);
 				newServerThread.start();
 		    }
@@ -197,12 +197,6 @@ public class IoTServer{
 					String comando = (String) inStream.readObject();//Lê o comando
 					String parametros = (String) inStream.readObject();//Lê os parametros
 					String param[] = parametros.split(" ");
-					//String domain = null;
-					//
-					//String dom = "Server/domains.txt";
-					//File domains = new File(dom);
-					//Scanner dFile = new Scanner(domains);
-					//FileWriter dWriter = new FileWriter(dom, true);
 
 					switch (comando) {
             	    case "create": //////////CREATE////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -263,14 +257,14 @@ public class IoTServer{
             	        break;
             	    case "ri": //////////RI////////////////////////////////////////////////////////////////////////////////////////////////////
 
-					if (param.length == 1) {
-						
-					}
-					else {
-						outStream.writeObject("NOK Por favor inserir os parametros corretamente");
-					}
-
-            	        break;
+						if (param.length == 1) {
+							
+						}
+						else {
+							outStream.writeObject("NOK Por favor inserir os parametros corretamente");
+						}
+					
+            	    	break;
             		}
 				}
 
@@ -655,24 +649,22 @@ public class IoTServer{
 						outStream.writeObject("NODATA # não existem dispositivos com temperaturas neste dominio");
 					}
 					else {
-						FileInputStream fis = new FileInputStream(temperaturas);
-						BufferedInputStream out = new BufferedInputStream(fis);
+						outStream.writeInt(temperaturas.length());
 
-						OutputStream os = inSoc.getOutputStream();
+						FileInputStream fileInputStream = new FileInputStream(temperaturas);
 
-						byte[] buffer = new byte[1024];
+						byte[] buffer = new byte[4*1024];
+						int bytesRead;
 
-						os.write(buffer, 0, buffer.length);
-						
-						os.close();
-						out.close();
+						while ((bytesRead = fileInputStream.read(buffer)) != -1) {
+							outStream.write(buffer, 0, bytesRead);
+						}
+
+						fileInputStream.close();
 						outStream.writeObject("OK");
 					}
 				}
 			}
-
-			dFile.close();
-			outStream.writeObject("OK");
 		}
 
 		private void ri (String parametro, ObjectOutputStream outStream) throws IOException {

@@ -2,6 +2,7 @@ package Client;
 
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
+import java.io.DataInputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -144,20 +145,19 @@ public class IoTDevice {
 
                         out.writeObject(comando);//Escreve o comando
                         out.writeObject(parametros);//Escreve os parametros
-                        System.err.println(in.readObject());// Lê os OK's e o NOK's
+                        
+                        int tempSize = in.readInt();
+                        
+                        byte[] streamImagem = in.readNBytes(tempSize);
+                        
+                        File temps = new File("Client/temps.txt");
+                        OutputStream os = new FileOutputStream(temps);
+                        os.write(streamImagem);
 
-                        String file = "Client/temps.txt";
-                        FileOutputStream o = new FileOutputStream(file);
-
-                        File f = new File (file);
-                        FileInputStream inp = new FileInputStream(f);
-                        InputStream input = new BufferedInputStream(inp);
-
-
-                        byte[] buffer = new byte[1024];
-                        int bytesRead = inp.read(buffer);
-
-                        o.write(buffer, 0, buffer.length);
+                        System.err.println((String) in.readObject());// Lê os OK's e o NOK's
+                        
+                        os.close();
+                        in.close();
                     }
                     else {
                         if (comando.toLowerCase().equals("create") && parametros.equals(null)) {
@@ -166,7 +166,7 @@ public class IoTDevice {
                         else {
                         out.writeObject(comando);//Escreve o comando
                         out.writeObject(parametros);//Escreve os parametros
-                        System.err.println(in.readObject());// Lê os OK's e o NOK's
+                        System.err.println((String) in.readObject());// Lê os OK's e o NOK's
                         }
                     }
                 }
