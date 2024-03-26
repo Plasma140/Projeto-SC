@@ -572,7 +572,7 @@ public class IoTServer{
 		}
 
 		private void ei (String parametro, String image, ObjectOutputStream outStream) throws IOException {
-
+			// ir ao files, e o utilizador tem o nome da pasta onde se poe a imagem
 			//not sure acerca de tudo isto mas nao sei o que dar se ele nao tiver a imagem
 			//ou como obter a imagem
 			//ainda nao chamei a funcao nos cases
