@@ -543,6 +543,8 @@ public class IoTServer{
 
 			//not sure acerca de tudo isto mas nao sei o que dar se ele nao tiver a imagem
 			//ou como obter a imagem
+			//ainda nao chamei a funcao nos cases
+			//falta o nok
 			String dom = "Server";
 			try{
 				File ficheiro = new File(image);
