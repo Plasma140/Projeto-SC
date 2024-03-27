@@ -15,3 +15,4 @@ limitacoes:
 users nao podem utilizar ":", nem " ", nem "-", nem ","
 qualquer password pode ser utilizada
 ao utilizar comando create o dominio nao pode utilizar ":", nem " ", nem "-", nem ","
+Passo 5 e 6, tendo em conta que nao percebemos o que se queria dizer com "atestar", será sempre testado de forma a nao dar problemas
