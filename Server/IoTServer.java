@@ -5,18 +5,12 @@ package Server;
 *
 ***************************************************************************/
 
-import java.io.BufferedInputStream;
-import java.io.BufferedOutputStream;
-import java.io.DataOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.FileWriter;
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
-import java.io.OutputStream;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.util.ArrayList;
@@ -237,7 +231,7 @@ public class IoTServer{
             	    case "ei": //////////EI////////////////////////////////////////////////////////////////////////////////////////////////////
 
 						if (param.length == 1) {
-							
+							ei(user_dev_id, parametros, outStream, inStream);
 						}
 						else {
 							outStream.writeObject("NOK Por favor inserir os parametros corretamente");
@@ -549,26 +543,19 @@ public class IoTServer{
 			outStream.writeObject("OK");
 		}
 
-		private void ei (String parametro, String image, ObjectOutputStream outStream) throws IOException {
-			// ir ao files, e o utilizador tem o nome da pasta onde se poe a imagem
-			//not sure acerca de tudo isto mas nao sei o que dar se ele nao tiver a imagem
-			//ou como obter a imagem
-			//ainda nao chamei a funcao nos cases
-			//falta o nok
-			String dom = "Server";
-			try{
-				File ficheiro = new File(image);
-				BufferedImage imagem = ImageIO.read(ficheiro);
+		private void ei (String user_dev_id, String parametro, ObjectOutputStream outStream, ObjectInputStream inStream) throws IOException, ClassNotFoundException {	
+			String user_param = user_dev_id.substring(0, user_dev_id.indexOf(":"));
+			String id_param = user_dev_id.substring(user_dev_id.indexOf(":")+1);
+			String newParam = user_param+id_param;
 
+			File imageDir = new File("Server/files/" + newParam);
 
-				File destino = new File(dom, ficheiro.getName());
-				ImageIO.write(imagem, "jpg", destino);
-				outStream.writeObject("OK");
-			}catch(Exception e){
-				e.printStackTrace();
-			}
-				
-			
+			imageDir.mkdirs();
+			File image = new File("Server/files/"+newParam+"/"+parametro);
+			BufferedImage imagem = ImageIO.read(inStream);
+            ImageIO.write(imagem, "jpg", image);
+            System.err.print(inStream.readObject()); //força a leitura da imagem a terminar
+			outStream.writeObject("OK");
 		}
 
 		private void rt (String user, String parametro, ObjectOutputStream outStream) throws IOException {
@@ -689,8 +676,6 @@ public class IoTServer{
 			String id_param = null;
 			String newParam = null;
 
-			int dataIndex;
-
 			Boolean userFounded = false;
 			Boolean deviceFounded = false;
 			Boolean dataFounded = false;
@@ -722,7 +707,6 @@ public class IoTServer{
 								String filename = flist[i]; 
 								if (filename.equals(newParam)) { 
 									System.out.println(filename + " found"); 
-									dataIndex=i;
 									dataFounded = true;
 									break;
 								} 

@@ -1,14 +1,9 @@
 package Client;
 
 import java.awt.image.BufferedImage;
-import java.io.BufferedInputStream;
-import java.io.BufferedOutputStream;
-import java.io.DataInputStream;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.io.OutputStream;
@@ -144,6 +139,7 @@ public class IoTDevice {
                     String  parametros = comando_completo.substring(comando_completo.indexOf(" ")+1, comando_completo.length());
                     if (comando.equals("et")) {
                         try {
+                            @SuppressWarnings("unused")
                             Float parametro = Float.parseFloat(parametros);
 
                             out.writeObject(comando);//Escreve o comando
@@ -177,16 +173,27 @@ public class IoTDevice {
                         
                     }
                     else if (comando.equals("ei")) {
-                        out.writeObject(comando);//Escreve o comando
-                        out.writeObject(parametros);//Escreve os parametros
-                        System.err.println((String) in.readObject());// Lê os OK's e o NOK's
+                        
+                        File image = new File("Client/" + parametros);
+                        if (!image.exists()) {
+                            System.err.println("NOK");
+                        }
+                        else {
+                            out.writeObject(comando);//Escreve o comando
+                            out.writeObject(parametros);//Escreve os parametros
+
+                            BufferedImage imagem = ImageIO.read(image);
+                            ImageIO.write(imagem, "jpg", out);
+                            out.writeObject("");
+
+                            System.err.println((String) in.readObject());// Lê os OK's e o NOK's
+                        }
                     }
                     else if (comando.equals("ri")) {
                         out.writeObject(comando);//Escreve o comando
                         out.writeObject(parametros);//Escreve os parametros
                         
                         Long imageSize = in.readLong();//tamanho da imagem
-                        int imageSizeInt = imageSize.intValue();
                         System.err.println((String) in.readObject() + "," + imageSize + " (long), seguido de " + imageSize + " bytes de dados");// Lê os OK's e o NOK's
                         
                         String imageName = (String) in.readObject();//nome da imagem
