@@ -1,5 +1,6 @@
 package Client;
 
+import java.awt.image.BufferedImage;
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
 import java.io.DataInputStream;
@@ -13,6 +14,8 @@ import java.io.ObjectOutputStream;
 import java.io.OutputStream;
 import java.net.Socket;
 import java.util.Scanner;
+
+import javax.imageio.ImageIO;
 
 public class IoTDevice {
     
@@ -181,10 +184,24 @@ public class IoTDevice {
                     else if (comando.equals("ri")) {
                         out.writeObject(comando);//Escreve o comando
                         out.writeObject(parametros);//Escreve os parametros
-
-                        Long imageSize = in.readLong();
                         
+                        Long imageSize = in.readLong();//tamanho da imagem
+                        int imageSizeInt = imageSize.intValue();
                         System.err.println((String) in.readObject() + "," + imageSize + " (long), seguido de " + imageSize + " bytes de dados");// Lê os OK's e o NOK's
+                        
+                        String imageName = (String) in.readObject();//nome da imagem
+
+                        BufferedImage imagem = ImageIO.read(in);
+                        File image = new File("Client/" + imageName);
+                        ImageIO.write(imagem, "jpg", image);
+                        System.err.print(in.readObject()); //força a leitura da imagem a terminar
+                        //OutputStream os = new FileOutputStream(image);
+                        //byte[] imageData = new byte[1024*4];
+                        //int bytesRead;
+                        //while ((bytesRead = in.read(imageData)) != -1) {
+                        //    os.write(imageData, 0, bytesRead);
+                        //}
+                        //os.close();
 
                     }
                     else {

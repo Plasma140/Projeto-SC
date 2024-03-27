@@ -24,7 +24,6 @@ import java.util.Scanner;
 import java.awt.image.BufferedImage;
 import javax.imageio.ImageIO;
 
-import javax.imageio.ImageIO;
 
 //Servidor myServer
 
@@ -751,24 +750,28 @@ public class IoTServer{
 			}
 			else if (userFounded && deviceFounded && dataFounded) {
 				
-				outStream.writeObject("OK");
-				
-				File imageFile = new File("Server/file/" + newParam);
+				File imageFile = new File("Server/files/" + newParam);
 				String[] list = imageFile.list();
-				File image = new File("Server/file/" + newParam + list[0]);
+				File image = new File("Server/files/" + newParam + "/" + list[0]);
 				
 				outStream.writeLong(image.length());
+				outStream.writeObject("OK");
+				outStream.writeObject(list[0]);//nome do ficheiro
+
+				BufferedImage imagem = ImageIO.read(image);
+				ImageIO.write(imagem, "jpg", outStream);
+				outStream.writeObject("");
 			
-				FileInputStream fileInputStream = new FileInputStream(image);
+				//FileInputStream fileInputStream = new FileInputStream(image);
 			
-				byte[] buffer = new byte[4*1024];
-				int bytesRead;
+				//byte[] buffer = new byte[4*1024];
+				//int bytesRead;
+			//
+				//while ((bytesRead = fileInputStream.read(buffer)) != -1) {
+				//	outStream.write(buffer, 0, bytesRead);
+				//}
 			
-				while ((bytesRead = fileInputStream.read(buffer)) != -1) {
-					outStream.write(buffer, 0, bytesRead);
-				}
-			
-				fileInputStream.close();
+				//fileInputStream.close();
 			}
 		}
 		
