@@ -79,8 +79,18 @@ public class IoTDevice {
             }
 /*************************************************************************************************************************************/
             Boolean correctDev_id = false;
+            Boolean existId = false;
             System.err.println("Por favor introduza um numero inteiro para identificar o seu dispositivo");
             dev_id = sc.nextLine();
+            if (dev_id.equals("")) {
+                while (!existId) {
+                    System.err.println("Por favor introduza um numero inteiro para identificar o seu dispositivo");
+                    dev_id = sc.nextLine();
+                    if (!dev_id.equals("")) {
+                        existId = true;
+                    }
+                }
+            }
 
             out.writeObject(dev_id);// Escreve dev_id
             
