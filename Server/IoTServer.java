@@ -1,9 +1,4 @@
 package Server;
-/***************************************************************************
-*   Seguranca e Confiabilidade 2020/21
-*
-*
-***************************************************************************/
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -13,6 +8,7 @@ import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.net.SocketException;
 import java.util.ArrayList;
 import java.util.Scanner;
 import java.awt.image.BufferedImage;
@@ -186,90 +182,93 @@ public class IoTServer{
 
 /*************************************************************************************************************************************/
 
-				while (testado) {
-					String comando = (String) inStream.readObject();//Lê o comando
-					String parametros = (String) inStream.readObject();//Lê os parametros
-					String param[] = parametros.split(" ");
+				try {
+					while (testado) {
+						String comando = (String) inStream.readObject();//Lê o comando
+						String parametros = (String) inStream.readObject();//Lê os parametros
+						String param[] = parametros.split(" ");
 
-					switch (comando) {
-            	    case "create": //////////CREATE////////////////////////////////////////////////////////////////////////////////////////////////////
+						switch (comando) {
+            		    case "create": //////////CREATE////////////////////////////////////////////////////////////////////////////////////////////////////
 
-						if (param.length == 1) {
-							create(user, parametros, outStream);
-						}
-						else {
-							outStream.writeObject("NOK Por favor inserir os parametros corretamente");
-						}
-            	        break;
-            	    case "add": //////////ADD//////////////////////////////////////////////////////////////////////////////////////////
+							if (param.length == 1) {
+								create(user, parametros, outStream);
+							}
+							else {
+								outStream.writeObject("NOK Por favor inserir os parametros corretamente");
+							}
+            		        break;
+            		    case "add": //////////ADD//////////////////////////////////////////////////////////////////////////////////////////
 
-						if (param.length == 2) {
-							add(user, parametros, outStream);
-						}
-						else {
-							outStream.writeObject("NOK Por favor inserir os parametros corretamente");
-						}
-						break;
-            	    case "rd": //////////RD////////////////////////////////////////////////////////////////////////////////////////////////////
-						
-						if (param.length == 1) {
-							rd(user, parametros, user_dev_id, outStream);
-						}
-						else {
-							outStream.writeObject("NOK Por favor inserir os parametros corretamente");
-						}
-            	        break;
-            	    case "et": //////////ET////////////////////////////////////////////////////////////////////////////////////////////////////
+							if (param.length == 2) {
+								add(user, parametros, outStream);
+							}
+							else {
+								outStream.writeObject("NOK Por favor inserir os parametros corretamente");
+							}
+							break;
+            		    case "rd": //////////RD////////////////////////////////////////////////////////////////////////////////////////////////////
 
-						if (param.length == 1) {
-							et(parametros, user_dev_id, outStream);
-						}
-						else {
-							outStream.writeObject("NOK Por favor inserir os parametros corretamente");
-						}
-            	        break;
-            	    case "ei": //////////EI////////////////////////////////////////////////////////////////////////////////////////////////////
+							if (param.length == 1) {
+								rd(user, parametros, user_dev_id, outStream);
+							}
+							else {
+								outStream.writeObject("NOK Por favor inserir os parametros corretamente");
+							}
+            		        break;
+            		    case "et": //////////ET////////////////////////////////////////////////////////////////////////////////////////////////////
 
-						if (param.length == 1) {
-							ei(user_dev_id, parametros, outStream, inStream);
-						}
-						else {
-							outStream.writeObject("NOK Por favor inserir os parametros corretamente");
-						}
-						
-            	        break;
-            	    case "rt": //////////RT////////////////////////////////////////////////////////////////////////////////////////////////////
-						
-						if (param.length == 1) {
-							rt(user, parametros, outStream);
-						}
-						else {
-							outStream.writeObject("NOK Por favor inserir os parametros corretamente");
-						}
+							if (param.length == 1) {
+								et(parametros, user_dev_id, outStream);
+							}
+							else {
+								outStream.writeObject("NOK Por favor inserir os parametros corretamente");
+							}
+            		        break;
+            		    case "ei": //////////EI////////////////////////////////////////////////////////////////////////////////////////////////////
 
-            	        break;
-            	    case "ri": //////////RI////////////////////////////////////////////////////////////////////////////////////////////////////
+							if (param.length == 1) {
+								ei(user_dev_id, parametros, outStream, inStream);
+							}
+							else {
+								outStream.writeObject("NOK Por favor inserir os parametros corretamente");
+							}
 
-						if (param.length == 1) {
-							ri(user, parametros, outStream);
-						}
-						else {
-							outStream.writeObject("NOK Por favor inserir os parametros corretamente");
-						}
+            		        break;
+            		    case "rt": //////////RT////////////////////////////////////////////////////////////////////////////////////////////////////
 
-            	    	break;
-            		}
+							if (param.length == 1) {
+								rt(user, parametros, outStream);
+							}
+							else {
+								outStream.writeObject("NOK Por favor inserir os parametros corretamente");
+							}
+
+            		        break;
+            		    case "ri": //////////RI////////////////////////////////////////////////////////////////////////////////////////////////////
+
+							if (param.length == 1) {
+								ri(user, parametros, outStream);
+							}
+							else {
+								outStream.writeObject("NOK Por favor inserir os parametros corretamente");
+							}
+
+            		    	break;
+            			}
+					}
+				} catch (SocketException e) {
+					devices_id.remove(user_dev_id);
+					System.err.println(devices_id);
+					fWriter.close();
+					outStream.close();
+					inStream.close();
+
+					System.err.println("Cliente fechou");
+					socket.close();
 				}
 
 /*************************************************************************************************************************************/
-				devices_id.remove(user_dev_id);
-				System.err.println(devices_id);
-				fWriter.close();
-				outStream.close();
-				inStream.close();
-					
-				System.err.println("Cliente fechou");
-				socket.close();
 
 			} catch (IOException | NullPointerException | ClassNotFoundException e) {
 				e.printStackTrace();
