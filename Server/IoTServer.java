@@ -594,7 +594,7 @@ public class IoTServer{
 				while (dFile.hasNextLine()) {
 					domain = dFile.nextLine();
 					ownerDomain = domain.substring(domain.indexOf(":")+1, domain.indexOf("-"));
-					dUsers = domain.substring(domain.indexOf("-")+1, domain.lastIndexOf('-'));						
+					dUsers = domain.substring(domain.indexOf("-")+1, domain.lastIndexOf('-'));
 					domain = domain.substring(0, domain.indexOf(":"));
 				
 					if (domain.equals(parametro)){
@@ -685,94 +685,90 @@ public class IoTServer{
 			String domain = null;
 			String ownerDomain = null;
 			String devices = null;
+			String dUsers = null;
+			String user_param = null;
+			String id_param = null;
+			String newParam = null;
 
-			Boolean domainFounded = true;
-			Boolean ownerFounded = false;
+			int dataIndex;
+
+			Boolean userFounded = false;
+			Boolean deviceFounded = false;
+			Boolean dataFounded = false;
 			
-			if (!dFile.hasNextLine()) {
-				outStream.writeObject("NODM # esse domínio não existe");
-				dFile.close();
-				return;
-			}
-			else {
-				while (dFile.hasNextLine()) {
-					domain = dFile.nextLine();
-					ownerDomain = domain.substring(domain.indexOf(":")+1, domain.indexOf("-"));							
-					domain = domain.substring(0, domain.indexOf(":"));
-				
-					if (domain.equals(parametro)){
-						domainFounded = true;
-						if (user.equals(ownerDomain)) {
-							ownerFounded = true;
+			while (dFile.hasNextLine()) {
+				domain = dFile.nextLine();
+				ownerDomain = domain.substring(domain.indexOf(":")+1, domain.indexOf("-"));
+				dUsers = domain.substring(domain.indexOf("-")+1, domain.lastIndexOf('-'));
+				devices = domain.substring(domain.lastIndexOf('-')+1);
+				domain = domain.substring(0, domain.indexOf(":"));
+			
+
+				if (user.equals(ownerDomain) | dUsers.contains(user + " ")){
+					userFounded = true;
+					if (devices.contains(parametro)) {
+						deviceFounded = true;
+						user_param = parametro.substring(0, parametro.indexOf(":"));
+						id_param = parametro.substring(parametro.indexOf(":")+1);
+						newParam = user_param+id_param;
+
+						File imageDir = new File("Server/files");
+						String[] flist = imageDir.list();
+						if (flist == null) { 
+							System.out.println("Empty directory."); 
 							break;
 						}
 						else {
+							for (int i = 0; i < flist.length; i++) { 
+								String filename = flist[i]; 
+								if (filename.equals(newParam)) { 
+									System.out.println(filename + " found"); 
+									dataIndex=i;
+									dataFounded = true;
+									break;
+								} 
+							}
 							break;
 						}
 					}
 				}
-				dFile.close();
-				if (!domainFounded) {
-					outStream.writeObject(false); //validate
-					outStream.writeObject("NODM # esse domínio não existe");
-					return;
+				else {
+					break;
 				}
-				else if (!ownerFounded) {
-					outStream.writeObject(false); //validate
-					outStream.writeObject("NOPERM # sem permissões");
-					return;
+			}
+			dFile.close();
+
+			if (!userFounded) {
+				outStream.writeObject("NOPERM # sem permissões");
+				return;
+			}
+			else if (!deviceFounded) {
+				outStream.writeObject("NOID # esse device id não existe");
+				return;
+			}
+			else if (!dataFounded) {
+				outStream.writeObject(" NODATA # esse device id não publicou dados");
+			}
+			else if (userFounded && deviceFounded && dataFounded) {
+				
+				outStream.writeObject("OK");
+				
+				File imageFile = new File("Server/file/" + newParam);
+				String[] list = imageFile.list();
+				File image = new File("Server/file/" + newParam + list[0]);
+				
+				outStream.writeLong(image.length());
+			
+				FileInputStream fileInputStream = new FileInputStream(image);
+			
+				byte[] buffer = new byte[4*1024];
+				int bytesRead;
+			
+				while ((bytesRead = fileInputStream.read(buffer)) != -1) {
+					outStream.write(buffer, 0, bytesRead);
 				}
-				else if (ownerFounded && domainFounded ) {
-					outStream.writeObject(true); //validate
-					dFile = new Scanner(domains);
-				
-					StringBuffer s = new StringBuffer();
-				
-					while (dFile.hasNextLine()) {
-						domain = dFile.nextLine();
-						ownerDomain = domain.substring(domain.indexOf(":")+1, domain.indexOf("-"));
-						devices = domain.substring(domain.lastIndexOf('-')+1);
-						domain = domain.substring(0, domain.indexOf(":"));
-					
-						String[] devs = devices.split(" ");
-						StringBuilder sb = new StringBuilder();
-						if (domain.equals(parametro)) {
-							for (String dev : devs) {
-								if (dev.length() != dev.indexOf(",")) {
-									sb.append(dev + " ");
-								}
-							}
-							s.append(domain + ":" + sb.toString() + "\n");
-						}
-					}
-					dFile.close();
-				
-					String temperaturas = "Server/files/temps.txt";
-					File temps = new File(temperaturas);
-					FileWriter t = new FileWriter(temperaturas);
-					t.write(s.toString());
-					t.close();
-				
-					if (temps.length() == 0) {
-						outStream.writeObject(false); //validate
-						outStream.writeObject("NODATA # não existem dispositivos com temperaturas neste dominio");
-					}
-					else {
-						outStream.writeInt(temperaturas.length());
-
-						FileInputStream fileInputStream = new FileInputStream(temperaturas);
-
-						byte[] buffer = new byte[4*1024];
-						int bytesRead;
-
-						while ((bytesRead = fileInputStream.read(buffer)) != -1) {
-							outStream.write(buffer, 0, bytesRead);
-						}
-
-						fileInputStream.close();
-						outStream.writeObject("OK");
-					}
-				}
+			
+				fileInputStream.close();
 			}
 		}
 		

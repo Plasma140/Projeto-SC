@@ -173,6 +173,20 @@ public class IoTDevice {
                         }
                         
                     }
+                    else if (comando.equals("ei")) {
+                        out.writeObject(comando);//Escreve o comando
+                        out.writeObject(parametros);//Escreve os parametros
+                        System.err.println((String) in.readObject());// Lê os OK's e o NOK's
+                    }
+                    else if (comando.equals("ri")) {
+                        out.writeObject(comando);//Escreve o comando
+                        out.writeObject(parametros);//Escreve os parametros
+
+                        Long imageSize = in.readLong();
+                        
+                        System.err.println((String) in.readObject() + "," + imageSize + " (long), seguido de " + imageSize + " bytes de dados");// Lê os OK's e o NOK's
+
+                    }
                     else {
                         if (comando.toLowerCase().equals("create") && parametros.equals(null)) {
                             System.err.println("Por favor inserir o comando corretamente");
