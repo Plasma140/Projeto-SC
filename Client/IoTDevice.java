@@ -150,15 +150,17 @@ public class IoTDevice {
                         if (validate) {
                             int tempSize = in.readInt();
                             
-                            byte[] streamImagem = in.readNBytes(tempSize);
+                            byte[] streamImagem = in.readNBytes(tempSize*4);
                             
                             File temps = new File("Client/temps.txt");
                             OutputStream os = new FileOutputStream(temps);
                             os.write(streamImagem);
                             os.close();
+                            System.err.println((String) in.readObject() + "," + temps.length() + " (long), seguido de " + temps.length() + " bytes de dados");// Lê os OK's e o NOK's
                         }
-
-                        System.err.println((String) in.readObject());// Lê os OK's e o NOK's
+                        else {
+                            System.err.println((String) in.readObject());// Lê os OK's e o NOK's
+                        }
                         
                     }
                     else {
