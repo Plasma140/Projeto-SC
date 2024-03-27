@@ -93,6 +93,7 @@ public class IoTServer{
 					outStream.writeObject(true); //correcPass
 					userFound = true;
 					fWriter.write(user_pass + "\n");
+					fWriter.close();
 				}
 				else {
 					while(sFile.hasNextLine()) {
@@ -131,6 +132,7 @@ public class IoTServer{
 					outStream.writeObject("Novo User Registado."); //autentication
 					outStream.writeObject(true); //correcPass
 					fWriter.write(user_pass + "\n");
+					fWriter.close();
 				}
 				sFile.close();
 /*************************************************************************************************************************************/
