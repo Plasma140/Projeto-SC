@@ -105,18 +105,18 @@ public class IoTServer{
 						if (user.equals(user_file)) {
 							outStream.writeObject("Username correto\n"); //fromServer
 							if(passwd.equals(pass_file)) {
-								outStream.writeObject("Utilizador autenticado"); //autentication
+								outStream.writeObject("OK-USER # Utilizador autenticado"); //autentication
 								outStream.writeObject(true); //correcPass
 								userFound = true;
 								break;
 							}
 							else {
 								while (!correctPass) {
-									outStream.writeObject("Password Incorreta"); //autentication
+									outStream.writeObject("WRONG-PWD # Password Incorreta"); //autentication
 									outStream.writeObject(false); //correctPass
 									passwd = (String)inStream.readObject();//Lê a pass outra vez
 									if (passwd.equals(pass_file)) {
-										outStream.writeObject("Utilizador autenticado"); //autentication
+										outStream.writeObject("OK-USER # Utilizador autenticado"); //autentication
 										outStream.writeObject(true); //correcPass
 										correctPass = true;
 										userFound = true;
@@ -129,7 +129,7 @@ public class IoTServer{
 				}
 				if (!userFound) {
 					outStream.writeObject("Username nao encontrado.\n"); //fromServer
-					outStream.writeObject("Novo User Registado."); //autentication
+					outStream.writeObject("OK-NEW-USER # Novo User Registado."); //autentication
 					outStream.writeObject(true); //correcPass
 					fWriter.write(user_pass + "\n");
 					fWriter.close();

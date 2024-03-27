@@ -94,7 +94,7 @@ public class IoTDevice {
             
             correctDev_id = (Boolean) in.readObject();// Lê se a dev_id já existe ou não
             while (!correctDev_id) {
-                System.err.println("Identificador já em uso");
+                System.err.println("NOK-DEVID # Identificador já em uso");
                 System.err.println("Por favor introduza um numero inteiro diferente para identificar o seu dispositivo");
                 dev_id = sc.nextLine();
 
@@ -103,7 +103,7 @@ public class IoTDevice {
                 correctDev_id = (Boolean) in.readObject();// Lê se a dev_id já existe ou não
             }
             if (correctDev_id) {
-                System.err.println("Identificador aceite");
+                System.err.println("OK-DEVID # Identificador aceite");
             }
 /*************************************************************************************************************************************/
 
