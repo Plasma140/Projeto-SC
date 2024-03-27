@@ -286,7 +286,7 @@ public class IoTServer{
 			FileWriter dWriter = new FileWriter(dom, true);
 
 			String domain = null;
-			Boolean domainFounded = true;
+			Boolean domainFounded = false;
 
 			if (!dFile.hasNextLine()) {
 				dWriter.write(parametros + ":" + user + "- - \n");
@@ -300,9 +300,6 @@ public class IoTServer{
 					if (domain.equals(parametros)) {
 						domainFounded = true;
 						break;
-					}
-					else {
-						domainFounded = false;
 					}
 				}
 				if (!domainFounded) {
@@ -426,7 +423,7 @@ public class IoTServer{
 			String ownerDomain = null;
 			String dUsers = null;
 			String devices = null;
-			Boolean domainFounded = true;
+			Boolean domainFounded = false;
 			
 			if (!dFile.hasNextLine()) {
 				outStream.writeObject("NODM # esse domínio não existe");
@@ -569,7 +566,7 @@ public class IoTServer{
 			String dUsers = null;
 			String devices = null;
 
-			Boolean domainFounded = true;
+			Boolean domainFounded = false;
 			Boolean userFounded = false;
 			
 			if (!dFile.hasNextLine()) {
