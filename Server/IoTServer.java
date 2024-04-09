@@ -13,6 +13,8 @@ import java.util.ArrayList;
 import java.util.Scanner;
 import java.awt.image.BufferedImage;
 import javax.imageio.ImageIO;
+import javax.net.ssl.SSLServerSocket;
+import javax.net.ssl.SSLSocket;
 
 
 //Servidor myServer
@@ -29,11 +31,11 @@ public class IoTServer{
 	}
 
 	public void startServer (){
-		ServerSocket sSoc = null;
+		SSLServerSocket sSoc = null;
 
         
 		try {
-			sSoc = new ServerSocket(12345);
+			sSoc = (SSLServerSocket) new ServerSocket(12345);
 		} catch (IOException e) {
 			System.err.println(e.getMessage());
 			System.exit(-1);
@@ -41,7 +43,7 @@ public class IoTServer{
          
 		while(true) {
 			try {
-				Socket inSoc = sSoc.accept();
+				SSLSocket inSoc = (SSLSocket) sSoc.accept();
 				ServerThread newServerThread = new ServerThread(inSoc);
 				newServerThread.start();
 		    }
@@ -57,9 +59,9 @@ public class IoTServer{
 	//Threads utilizadas para comunicacao com os clientes
 	class ServerThread extends Thread {
 
-		private Socket socket = null;
+		private SSLSocket socket = null;
 
-		ServerThread(Socket inSoc) {
+		ServerThread(SSLSocket inSoc) {
 			socket = inSoc;
 			System.out.println("thread do server para cada cliente");
 		}
@@ -188,7 +190,7 @@ public class IoTServer{
 					while (testado) {
 						String comando = (String) inStream.readObject();//Lê o comando
 						String parametros = (String) inStream.readObject();//Lê os parametros
-						String param[] = parametros.split(" ");
+						String[] param = parametros.split(" ");
 
 						switch (comando) {
             		    case "create": //////////CREATE////////////////////////////////////////////////////////////////////////////////////////////////////

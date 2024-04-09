@@ -11,6 +11,7 @@ import java.net.Socket;
 import java.util.Scanner;
 
 import javax.imageio.ImageIO;
+import javax.net.ssl.SSLSocket;
 
 public class IoTDevice {
     
@@ -18,14 +19,14 @@ public class IoTDevice {
             System.err.println("Entrou");
             IoTDevice myClient2 = new IoTDevice();
 
-            Socket cSoc = null;
+            SSLSocket cSoc = null;
             String user = null;
             String pass = null;
             String dev_id = null;
             Scanner sc = new Scanner(System.in);
 
         try {
-            cSoc = new Socket("localhost", 12345);
+            cSoc = (SSLSocket) new Socket("localhost", 12345);
 
             ObjectInputStream in = new ObjectInputStream(cSoc.getInputStream());
             ObjectOutputStream out = new ObjectOutputStream(cSoc.getOutputStream());
@@ -245,10 +246,10 @@ public class IoTDevice {
     }
 //-------------------------------------------------//
     public void connect() {
-        Socket cSoc = null;
+        SSLSocket cSoc = null;
 
         try {
-            cSoc = new Socket("localhost", 12345    );
+            cSoc = (SSLSocket) new Socket("localhost", 12345    );
         } catch (IOException e) {
             System.err.println(e.getMessage());
 			System.exit(-1);
@@ -263,12 +264,12 @@ public class IoTDevice {
 
     class ClientThread extends Thread {
 
-        private Socket socket = null;
+        private SSLSocket socket = null;
         private String user = null;
         private String pass = null;
         private Scanner sc = new Scanner(System.in);
 
-        ClientThread(Socket cSoc) {
+        ClientThread(SSLSocket cSoc) {
             socket = cSoc;
         }
 
@@ -295,7 +296,7 @@ public class IoTDevice {
                 out.close();
                 in.close();
 
-                socket.close();
+                socket.close();;
 
             } catch (IOException e) {
                 e.printStackTrace();
