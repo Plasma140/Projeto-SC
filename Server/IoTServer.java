@@ -26,7 +26,7 @@ public class IoTServer{
 	public static void main(String[] args) {
 		System.out.println("servidor: main");
 		IoTServer server = new IoTServer();
-		devices_id = new ArrayList<String>();
+		devices_id = new ArrayList<>();
 		server.startServer();
 	}
 
