@@ -9,12 +9,22 @@ import java.io.ObjectOutputStream;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.SocketException;
+import java.security.KeyManagementException;
+import java.security.KeyStore;
+import java.security.KeyStoreException;
+import java.security.NoSuchAlgorithmException;
+import java.security.UnrecoverableKeyException;
+import java.security.cert.CertificateException;
 import java.util.ArrayList;
 import java.util.Scanner;
 import java.awt.image.BufferedImage;
 import javax.imageio.ImageIO;
+import javax.net.ssl.KeyManagerFactory;
+import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLServerSocket;
+import javax.net.ssl.SSLServerSocketFactory;
 import javax.net.ssl.SSLSocket;
+import javax.net.ssl.TrustManagerFactory;
 
 
 //Servidor myServer
@@ -22,6 +32,8 @@ import javax.net.ssl.SSLSocket;
 public class IoTServer{
 
 	private static ArrayList<String> devices_id;
+	private static final String KEYSTORE_PATH = "/Server/stores/keystore.jks";
+    private static final String KEYSTORE_PASSWORD = "keystore_password";
 
 	public static void main(String[] args) {
 		System.out.println("servidor: main");
@@ -31,29 +43,50 @@ public class IoTServer{
 	}
 
 	public void startServer (){
-		SSLServerSocket sSoc = null;
-
+		SSLServerSocket sSoc;
         
 		try {
-			sSoc = (SSLServerSocket) new ServerSocket(12345);
-		} catch (IOException e) {
-			System.err.println(e.getMessage());
-			System.exit(-1);
-		}
-         
-		while(true) {
-			try {
+			// Configura o keystore para o servidor
+			KeyStore keyStore = KeyStore.getInstance("JKS");
+			FileInputStream kfile = new FileInputStream(KEYSTORE_PATH);
+			keyStore.load(kfile, KEYSTORE_PASSWORD.toCharArray());
+	
+			// Configura o gerenciador de chaves para o SSLContext
+			KeyManagerFactory keyManagerFactory = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
+			keyManagerFactory.init(keyStore, KEYSTORE_PASSWORD.toCharArray());
+	
+			// Configura o truststore para o servidor
+			String trustStorePath = "/Server/stores/truststore.jks";
+			String trustStorePassword = "truststore_password";
+			KeyStore trustStore = KeyStore.getInstance("JKS");
+			FileInputStream tfile = new FileInputStream(trustStorePath);
+			trustStore.load(tfile, trustStorePassword.toCharArray());
+	
+			// Configura o gerenciador de trust para o SSLContext
+			TrustManagerFactory trustManagerFactory = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
+			trustManagerFactory.init(trustStore);
+	
+			// Configura o contexto SSL
+			SSLContext sslContext = SSLContext.getInstance("TLS");
+			sslContext.init(keyManagerFactory.getKeyManagers(), trustManagerFactory.getTrustManagers(), null);
+
+			SSLServerSocketFactory serverSocketFactory = sslContext.getServerSocketFactory();
+			sSoc = (SSLServerSocket) serverSocketFactory.createServerSocket(12345);
+			while(true) {
+				
 				SSLSocket inSoc = (SSLSocket) sSoc.accept();
 				ServerThread newServerThread = new ServerThread(inSoc);
 				newServerThread.start();
 		    }
-		    catch (IOException e) {
-		        e.printStackTrace();
-		    }
-		    
+
+		} catch (IOException | KeyManagementException | NoSuchAlgorithmException | KeyStoreException | CertificateException | UnrecoverableKeyException e) {
+			System.err.println(e.getMessage());
+			System.exit(-1);
 		}
-		//sSoc.close();
+		    
 	}
+		//sSoc.close();
+
 
 
 	//Threads utilizadas para comunicacao com os clientes

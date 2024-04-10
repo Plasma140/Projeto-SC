@@ -2,58 +2,81 @@ package Client;
 
 import java.awt.image.BufferedImage;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.io.OutputStream;
 import java.net.Socket;
+import java.security.KeyManagementException;
+import java.security.KeyStore;
+import java.security.KeyStoreException;
+import java.security.NoSuchAlgorithmException;
+import java.security.UnrecoverableKeyException;
+import java.security.cert.CertificateException;
 import java.util.Scanner;
 
 import javax.imageio.ImageIO;
+import javax.net.ssl.KeyManagerFactory;
+import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLSocket;
+import javax.net.ssl.SSLSocketFactory;
+import javax.net.ssl.TrustManagerFactory;
 
 public class IoTDevice {
+
+	private static final String KEYSTORE_PATH = "/Client/stores/keystore.jks";
+    private static final String KEYSTORE_PASSWORD = "keystore_password";
     
     public static void main(String[] args) {  
+
             System.err.println("Entrou");
             IoTDevice myClient2 = new IoTDevice();
 
-            SSLSocket cSoc = null;
+            SSLSocket cSoc;
             String user = null;
             String pass = null;
             String dev_id = null;
             Scanner sc = new Scanner(System.in);
 
         try {
-            cSoc = (SSLSocket) new Socket("localhost", 12345);
+            // Configura o keystore para o cliente //
+            KeyStore keyStore = KeyStore.getInstance("JKS");
+            FileInputStream kfile = new FileInputStream(KEYSTORE_PATH);
+            keyStore.load(kfile, KEYSTORE_PASSWORD.toCharArray());
+
+            // Configura o gerenciador de chaves para o SSLContext //
+            KeyManagerFactory keyManagerFactory = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
+            keyManagerFactory.init(keyStore, KEYSTORE_PASSWORD.toCharArray());
+
+            // Configura o truststore para o cliente //
+            String trustStorePath = "/Client/stores/truststore.jks";
+            String trustStorePassword = "truststore_password";
+            KeyStore trustStore = KeyStore.getInstance("JKS");
+            FileInputStream tFile = new FileInputStream(trustStorePath);
+            trustStore.load(tFile, trustStorePassword.toCharArray());
+
+            // Configura o gerenciador de trust para o SSLContext //
+            TrustManagerFactory trustManagerFactory = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
+            trustManagerFactory.init(trustStore);
+
+            // Configura o contexto SSL //
+            SSLContext sslContext = SSLContext.getInstance("TLS");
+            sslContext.init(keyManagerFactory.getKeyManagers(), trustManagerFactory.getTrustManagers(), null);
+
+            // Cria o socket SSL //
+            SSLSocketFactory socketFactory = sslContext.getSocketFactory();
+            cSoc = (SSLSocket) socketFactory.createSocket("localhost", 12345);
 
             ObjectInputStream in = new ObjectInputStream(cSoc.getInputStream());
             ObjectOutputStream out = new ObjectOutputStream(cSoc.getOutputStream());
-            //File write = new File("Ficheiro_Client-Server");
-            //FileOutputStream out = new FileOutputStream(write);
-            //OutputStream outStream = new BufferedOutputStream(out);
-            //
-//
-            //File read = new File("Ficheiro_Server-Client");
-            //FileInputStream in = new FileInputStream(read);
-            //InputStream inStream = new BufferedInputStream(in);
 
             System.err.println("Introduzir Username");
             user = sc.nextLine();
             System.err.println("Introduzir Password");
             pass = sc.nextLine();
             
-            //String userPass = user+":"+pass+"\n Regist";
-            //byte[] bufferOut = userPass.getBytes();
-            //outStream.write(bufferOut, 0, 1024);
-            //byte[] bufferIn = new byte[1024];
-            //int bytesRead;
-        
-            //// Loop para ler os dados até alcançar o fim do arquivo
-            //while ((bytesRead = inStream.read(bufferIn)) != -1) {
-            //    String data = new String(bufferIn, 0, bytesRead);
-            //}
             out.writeObject(user);// Escreve user
             out.writeObject(pass);// Escreve pass
             String fromServer = (String) in.readObject();//Lê se o user foi encontrado
@@ -240,7 +263,7 @@ public class IoTDevice {
 
             cSoc.close();
 
-        } catch (IOException | ClassNotFoundException e) {
+        } catch (IOException | ClassNotFoundException | KeyStoreException | NoSuchAlgorithmException | UnrecoverableKeyException | CertificateException | KeyManagementException e) {
             e.printStackTrace();
         }
     }
