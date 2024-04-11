@@ -32,10 +32,21 @@ import javax.net.ssl.TrustManagerFactory;
 public class IoTServer{
 
 	private static ArrayList<String> devices_id;
-	private static final String KEYSTORE_PATH = "/Server/stores/keystore.jks";
-    private static final String KEYSTORE_PASSWORD = "keystore_password";
+	private static int port;
+	private static String passCypher;
+	private static String keyStorePath;
+	private static String keyStorePassword;
+	private static String twoFA_APIKey;
+
+
 
 	public static void main(String[] args) {
+		port = Integer.parseInt(args[0]);
+		passCypher = args[1];
+		keyStorePath = args[2];
+		keyStorePassword = args[3];
+		twoFA_APIKey = args[4];
+
 		System.out.println("servidor: main");
 		IoTServer server = new IoTServer();
 		devices_id = new ArrayList<>();
@@ -47,31 +58,16 @@ public class IoTServer{
         
 		try {
 			// Configura o keystore para o servidor
-			KeyStore keyStore = KeyStore.getInstance("JKS");
-			FileInputStream kfile = new FileInputStream(KEYSTORE_PATH);
-			keyStore.load(kfile, KEYSTORE_PASSWORD.toCharArray());
+			KeyStore keyStore = KeyStore.getInstance("JCEKS");
+			FileInputStream kfile = new FileInputStream(keyStorePath);
+			keyStore.load(kfile, keyStorePassword.toCharArray());
 	
 			// Configura o gerenciador de chaves para o SSLContext
 			KeyManagerFactory keyManagerFactory = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
-			keyManagerFactory.init(keyStore, KEYSTORE_PASSWORD.toCharArray());
-	
-			// Configura o truststore para o servidor
-			String trustStorePath = "/Server/stores/truststore.jks";
-			String trustStorePassword = "truststore_password";
-			KeyStore trustStore = KeyStore.getInstance("JKS");
-			FileInputStream tfile = new FileInputStream(trustStorePath);
-			trustStore.load(tfile, trustStorePassword.toCharArray());
-	
-			// Configura o gerenciador de trust para o SSLContext
-			TrustManagerFactory trustManagerFactory = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
-			trustManagerFactory.init(trustStore);
-	
-			// Configura o contexto SSL
-			SSLContext sslContext = SSLContext.getInstance("TLS");
-			sslContext.init(keyManagerFactory.getKeyManagers(), trustManagerFactory.getTrustManagers(), null);
+			keyManagerFactory.init(keyStore, keyStorePassword.toCharArray());
 
-			SSLServerSocketFactory serverSocketFactory = sslContext.getServerSocketFactory();
-			sSoc = (SSLServerSocket) serverSocketFactory.createServerSocket(12345);
+			SSLServerSocketFactory serverSocketFactory = (SSLServerSocketFactory) SSLServerSocketFactory.getDefault();
+			sSoc = (SSLServerSocket) serverSocketFactory.createServerSocket(port);
 			while(true) {
 				
 				SSLSocket inSoc = (SSLSocket) sSoc.accept();
@@ -79,7 +75,7 @@ public class IoTServer{
 				newServerThread.start();
 		    }
 
-		} catch (IOException | KeyManagementException | NoSuchAlgorithmException | KeyStoreException | CertificateException | UnrecoverableKeyException e) {
+		} catch (IOException | NoSuchAlgorithmException | KeyStoreException | CertificateException | UnrecoverableKeyException e) {
 			System.err.println(e.getMessage());
 			System.exit(-1);
 		}

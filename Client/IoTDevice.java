@@ -25,35 +25,41 @@ import javax.net.ssl.SSLSocketFactory;
 import javax.net.ssl.TrustManagerFactory;
 
 public class IoTDevice {
-
-	private static final String KEYSTORE_PATH = "/Client/stores/keystore.jks";
-    private static final String KEYSTORE_PASSWORD = "keystore_password";
     
     public static void main(String[] args) {  
 
-            System.err.println("Entrou");
-            IoTDevice myClient2 = new IoTDevice();
+        System.err.println("Entrou");
 
-            SSLSocket cSoc;
-            String user = null;
-            String pass = null;
-            String dev_id = null;
-            Scanner sc = new Scanner(System.in);
+        String serverAddress = args[0];
+        String ip = serverAddress.split(":")[0];
+        int port = Integer.parseInt(serverAddress.split(":")[1]);
+        String trustStorePath = args[1];
+        String keyStorePath = args[2];
+        String keyStorePassword = args[3];
+        String dev_id = args[4];
+        String user_id = args[5];
+
+        IoTDevice myClient2 = new IoTDevice();
+
+        SSLSocket cSoc;
+        String user = null;
+        String pass = null;
+        Scanner sc = new Scanner(System.in);
 
         try {
             // Configura o keystore para o cliente //
-            KeyStore keyStore = KeyStore.getInstance("JKS");
-            FileInputStream kfile = new FileInputStream(KEYSTORE_PATH);
-            keyStore.load(kfile, KEYSTORE_PASSWORD.toCharArray());
+            KeyStore keyStore = KeyStore.getInstance("JCEKS");
+            FileInputStream kfile = new FileInputStream(keyStorePath);
+            keyStore.load(kfile, keyStorePassword.toCharArray());
 
             // Configura o gerenciador de chaves para o SSLContext //
             KeyManagerFactory keyManagerFactory = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
-            keyManagerFactory.init(keyStore, KEYSTORE_PASSWORD.toCharArray());
+            keyManagerFactory.init(keyStore, keyStorePassword.toCharArray());
 
             // Configura o truststore para o cliente //
-            String trustStorePath = "/Client/stores/truststore.jks";
+            trustStorePath = "/Client/stores/truststore.jks";
             String trustStorePassword = "truststore_password";
-            KeyStore trustStore = KeyStore.getInstance("JKS");
+            KeyStore trustStore = KeyStore.getInstance("JCEKS");
             FileInputStream tFile = new FileInputStream(trustStorePath);
             trustStore.load(tFile, trustStorePassword.toCharArray());
 
@@ -67,7 +73,7 @@ public class IoTDevice {
 
             // Cria o socket SSL //
             SSLSocketFactory socketFactory = sslContext.getSocketFactory();
-            cSoc = (SSLSocket) socketFactory.createSocket("localhost", 12345);
+            cSoc = (SSLSocket) socketFactory.createSocket(ip, port);
 
             ObjectInputStream in = new ObjectInputStream(cSoc.getInputStream());
             ObjectOutputStream out = new ObjectOutputStream(cSoc.getOutputStream());
