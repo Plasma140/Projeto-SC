@@ -1,6 +1,7 @@
 package Client;
 
 import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -9,14 +10,28 @@ import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.io.OutputStream;
 import java.net.Socket;
+import java.security.InvalidKeyException;
 import java.security.KeyManagementException;
 import java.security.KeyStore;
+import java.security.KeyStore.SecretKeyEntry;
 import java.security.KeyStoreException;
 import java.security.NoSuchAlgorithmException;
+import java.security.PrivateKey;
+import java.security.PublicKey;
 import java.security.UnrecoverableKeyException;
 import java.security.cert.CertificateException;
+import java.security.spec.InvalidKeySpecException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Scanner;
 
+import javax.crypto.BadPaddingException;
+import javax.crypto.Cipher;
+import javax.crypto.IllegalBlockSizeException;
+import javax.crypto.NoSuchPaddingException;
+import javax.crypto.SecretKey;
+import javax.crypto.SecretKeyFactory;
+import javax.crypto.spec.PBEKeySpec;
 import javax.imageio.ImageIO;
 import javax.net.ssl.KeyManagerFactory;
 import javax.net.ssl.SSLContext;
@@ -25,6 +40,9 @@ import javax.net.ssl.SSLSocketFactory;
 import javax.net.ssl.TrustManagerFactory;
 
 public class IoTDevice {
+
+    private static String keyStorePath;
+    private static String trustStorePath;
     
     public static void main(String[] args) {  
 
@@ -33,8 +51,8 @@ public class IoTDevice {
         String serverAddress = args[0];
         String ip = serverAddress.split(":")[0];
         int port = Integer.parseInt(serverAddress.split(":")[1]);
-        String trustStorePath = args[1];
-        String keyStorePath = args[2];
+        trustStorePath = args[1];
+        keyStorePath = args[2];
         String keyStorePassword = args[3];
         String dev_id = args[4];
         String user_id = args[5];
@@ -58,10 +76,9 @@ public class IoTDevice {
 
             // Configura o truststore para o cliente //
             trustStorePath = "/Client/stores/truststore.jks";
-            String trustStorePassword = "truststore_password";
             KeyStore trustStore = KeyStore.getInstance("JCEKS");
             FileInputStream tFile = new FileInputStream(trustStorePath);
-            trustStore.load(tFile, trustStorePassword.toCharArray());
+            trustStore.load(tFile, keyStorePassword.toCharArray());
 
             // Configura o gerenciador de trust para o SSLContext //
             TrustManagerFactory trustManagerFactory = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
@@ -190,6 +207,7 @@ public class IoTDevice {
                             int tempSize = in.readInt();
                             
                             byte[] streamImagem = in.readNBytes(tempSize*4);
+                            SecretKey domainKey = (SecretKey) in.readObject(); //////////// FALTA DO LADO DO SERVER ////////////
                             
                             File temps = new File("Client/temps.txt");
                             OutputStream os = new FileOutputStream(temps);
@@ -229,6 +247,7 @@ public class IoTDevice {
                         String imageName = (String) in.readObject();//nome da imagem
 
                         BufferedImage imagem = ImageIO.read(in);
+                        SecretKey domainKey = (SecretKey) in.readObject(); //////////// FALTA DO LADO DO SERVER ////////////
                         File image = new File("Client/" + imageName);
                         ImageIO.write(imagem, "jpg", image);
                         System.err.print(in.readObject()); //força a leitura da imagem a terminar
@@ -325,7 +344,7 @@ public class IoTDevice {
                 out.close();
                 in.close();
 
-                socket.close();;
+                socket.close();
 
             } catch (IOException e) {
                 e.printStackTrace();
@@ -333,6 +352,120 @@ public class IoTDevice {
 
         }
 
+    }
+
+    /**
+     * Cria uma chave de dominio
+     * @param pass
+     * @param salt
+     * @param iterations
+     * @ensures o dominio foi criado
+     * @return a chave de dominio
+     * @throws IOException
+     * @throws NoSuchAlgorithmException
+     * @throws InvalidKeySpecException
+     */
+    public static SecretKey createDomainKey(String pass, byte[] salt, int iterations) throws IOException, NoSuchAlgorithmException, InvalidKeySpecException {
+        PBEKeySpec keySpec = new PBEKeySpec(pass.toCharArray(), salt, 20); // pass, salt, iterations
+        SecretKeyFactory kf = SecretKeyFactory.getInstance("PBEWithHmacSHA256AndAES_128");
+        return kf.generateSecret(keySpec);
+    }
+
+    /**
+     * Devolve a chave de dominio cifrada com a chave publica do utilizador
+     * @param key
+     * @throws InvalidKeyException 
+     * @throws NoSuchPaddingException 
+     * @throws NoSuchAlgorithmException 
+     * @throws IllegalBlockSizeException 
+     */
+    public static byte[] addUserDomainKey (SecretKey domainKey, PublicKey publicKey) throws InvalidKeyException, NoSuchAlgorithmException, NoSuchPaddingException, IllegalBlockSizeException {
+        Cipher c = Cipher.getInstance("RSA");
+        c.init(Cipher.WRAP_MODE, publicKey);
+        return c.wrap(domainKey);
+    }
+
+    /**
+     * Cifra os dados a enviar (imagem e/ou temperatura) com as chaves de todos os dominios aos quais o utilizador pertence e envia para os respetivos dominios
+     * @param domainKeys
+     * @throws NoSuchPaddingException 
+     * @throws NoSuchAlgorithmException 
+     * @throws InvalidKeyException 
+     * @throws BadPaddingException 
+     * @throws IllegalBlockSizeException 
+     */
+    public static List<byte[]> enviarDadosServer(SecretKey[] domainKeys, byte[] content) throws NoSuchAlgorithmException, NoSuchPaddingException, InvalidKeyException, IllegalBlockSizeException, BadPaddingException {
+        List<byte[]> contentToSend= new ArrayList<>(); // talvez fazer com um Map onde o nome do dominio é a key
+        Cipher c = Cipher.getInstance("RSA");
+        for (SecretKey domainKey : domainKeys) {
+            c.init(Cipher.ENCRYPT_MODE, domainKey);
+            contentToSend.add(c.doFinal(content));
+        }
+        return contentToSend;
+    }
+
+    /**
+     * Decifra o ficheiro que contem as temperaturas do dominio
+     * @param domainKey
+     * @param tempsCifradas
+     * @return imagem decifrada
+     * @throws InvalidKeyException
+     * @throws NoSuchAlgorithmException
+     * @throws NoSuchPaddingException
+     * @throws IllegalBlockSizeException
+     * @throws BadPaddingException
+     */
+    public static byte[] decifrarTemp(SecretKey domainKey, byte[] tempsCifradas) throws InvalidKeyException, NoSuchAlgorithmException, NoSuchPaddingException, IllegalBlockSizeException, BadPaddingException {
+        Cipher c = Cipher.getInstance("RSA");
+        c.init(Cipher.DECRYPT_MODE, domainKey);
+        return c.doFinal(tempsCifradas);
+    }
+
+    /**
+     * Transforma a imagem cifrada num array de bytes e decifra a imagem de um utilizador
+     * @param domainKey
+     * @param imagemCifrada
+     * @return
+     * @throws IOException
+     * @throws NoSuchAlgorithmException
+     * @throws NoSuchPaddingException
+     * @throws InvalidKeyException
+     * @throws IllegalBlockSizeException
+     * @throws BadPaddingException
+     */
+    public static byte[] decifrarImagem(SecretKey domainKey, BufferedImage imagemCifrada) throws IOException, NoSuchAlgorithmException, NoSuchPaddingException, InvalidKeyException, IllegalBlockSizeException, BadPaddingException {
+        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        ImageIO.write(imagemCifrada, "jpg", baos);
+        byte[] bytesImagemCifrada = baos.toByteArray();
+
+        Cipher c = Cipher.getInstance("RSA");
+        c.init(Cipher.DECRYPT_MODE, domainKey);
+        return c.doFinal(bytesImagemCifrada);
+    }
+
+    public static void pedirPublicKey(String dev_id) {
+
+    }
+
+    /**
+     * Guarda a chave de dominio
+     * @param key
+     * @param alias
+     * @param password
+     * @throws KeyStoreException
+     * @throws NoSuchAlgorithmException
+     * @throws CertificateException
+     * @throws IOException
+     */
+    public static void storeSecKey(SecretKey domainKey, String alias, char[] password) throws KeyStoreException, NoSuchAlgorithmException, CertificateException, IOException {
+        KeyStore ks = KeyStore.getInstance("JCEKS");
+        FileInputStream fis = new FileInputStream(keyStorePath);
+        ks.load(fis, password);
+        FileOutputStream fos = new FileOutputStream(keyStorePath);
+        ks.store(fos, password);
+        ks.setKeyEntry(alias, domainKey, password, null);
+        fis.close();
+        fos.close();
     }
 
 }

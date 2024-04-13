@@ -58,16 +58,24 @@ public class IoTServer{
         
 		try {
 			// Configura o keystore para o servidor
-			KeyStore keyStore = KeyStore.getInstance("JCEKS");
-			FileInputStream kfile = new FileInputStream(keyStorePath);
-			keyStore.load(kfile, keyStorePassword.toCharArray());
-	
-			// Configura o gerenciador de chaves para o SSLContext
-			KeyManagerFactory keyManagerFactory = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
-			keyManagerFactory.init(keyStore, keyStorePassword.toCharArray());
+            KeyStore keyStore = KeyStore.getInstance("JCEKS");
+            FileInputStream kfile = new FileInputStream(keyStorePath);
+            keyStore.load(kfile, keyStorePassword.toCharArray());
 
-			SSLServerSocketFactory serverSocketFactory = (SSLServerSocketFactory) SSLServerSocketFactory.getDefault();
-			sSoc = (SSLServerSocket) serverSocketFactory.createServerSocket(port);
+            // Configura o gerenciador de chaves para o SSLContext
+            KeyManagerFactory keyManagerFactory = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
+            keyManagerFactory.init(keyStore, keyStorePassword.toCharArray());
+
+            // Configura o contexto SSL
+            SSLContext sslContext = SSLContext.getInstance("TLS");
+            sslContext.init(keyManagerFactory.getKeyManagers(), null, null);
+
+            // Cria o servidor SSLSocket
+            SSLServerSocketFactory serverSocketFactory = sslContext.getServerSocketFactory();
+            sSoc = (SSLServerSocket) serverSocketFactory.createServerSocket(12345);
+
+            System.out.println("Server started. Waiting for clients...");
+			
 			while(true) {
 				
 				SSLSocket inSoc = (SSLSocket) sSoc.accept();
@@ -75,7 +83,7 @@ public class IoTServer{
 				newServerThread.start();
 		    }
 
-		} catch (IOException | NoSuchAlgorithmException | KeyStoreException | CertificateException | UnrecoverableKeyException e) {
+		} catch (IOException | NoSuchAlgorithmException | KeyStoreException | CertificateException | UnrecoverableKeyException | KeyManagementException e) {
 			System.err.println(e.getMessage());
 			System.exit(-1);
 		}
