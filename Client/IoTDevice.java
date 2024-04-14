@@ -1,6 +1,7 @@
 package Client;
 
 import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
@@ -18,7 +19,10 @@ import java.security.KeyStoreException;
 import java.security.NoSuchAlgorithmException;
 import java.security.PrivateKey;
 import java.security.PublicKey;
+import java.security.Signature;
+import java.security.SignatureException;
 import java.security.UnrecoverableKeyException;
+import java.security.cert.Certificate;
 import java.security.cert.CertificateException;
 import java.security.spec.InvalidKeySpecException;
 import java.util.ArrayList;
@@ -355,7 +359,7 @@ public class IoTDevice {
     }
 
     /**
-     * Cria uma chave de dominio
+     * Cria uma chave de dominio 4.1
      * @param pass
      * @param salt
      * @param iterations
@@ -372,7 +376,7 @@ public class IoTDevice {
     }
 
     /**
-     * Devolve a chave de dominio cifrada com a chave publica do utilizador
+     * Devolve a chave de dominio cifrada com a chave publica do utilizador 4.2
      * @param key
      * @throws InvalidKeyException 
      * @throws NoSuchPaddingException 
@@ -386,7 +390,7 @@ public class IoTDevice {
     }
 
     /**
-     * Cifra os dados a enviar (imagem e/ou temperatura) com as chaves de todos os dominios aos quais o utilizador pertence e envia para os respetivos dominios
+     * Cifra os dados a enviar (imagem e/ou temperatura) com as chaves de todos os dominios aos quais o utilizador pertence e envia para os respetivos dominios 4.4
      * @param domainKeys
      * @throws NoSuchPaddingException 
      * @throws NoSuchAlgorithmException 
@@ -396,7 +400,7 @@ public class IoTDevice {
      */
     public static List<byte[]> enviarDadosServer(SecretKey[] domainKeys, byte[] content) throws NoSuchAlgorithmException, NoSuchPaddingException, InvalidKeyException, IllegalBlockSizeException, BadPaddingException {
         List<byte[]> contentToSend= new ArrayList<>(); // talvez fazer com um Map onde o nome do dominio é a key
-        Cipher c = Cipher.getInstance("RSA");
+        Cipher c = Cipher.getInstance("PBEWithHmacSHA1AndAES_128");
         for (SecretKey domainKey : domainKeys) {
             c.init(Cipher.ENCRYPT_MODE, domainKey);
             contentToSend.add(c.doFinal(content));
@@ -405,7 +409,7 @@ public class IoTDevice {
     }
 
     /**
-     * Decifra o ficheiro que contem as temperaturas do dominio
+     * Decifra o ficheiro que contem as temperaturas do dominio 4.3
      * @param domainKey
      * @param tempsCifradas
      * @return imagem decifrada
@@ -422,7 +426,7 @@ public class IoTDevice {
     }
 
     /**
-     * Transforma a imagem cifrada num array de bytes e decifra a imagem de um utilizador
+     * Transforma a imagem cifrada num array de bytes e decifra a imagem de um utilizador 4.3
      * @param domainKey
      * @param imagemCifrada
      * @return
@@ -433,14 +437,17 @@ public class IoTDevice {
      * @throws IllegalBlockSizeException
      * @throws BadPaddingException
      */
-    public static byte[] decifrarImagem(SecretKey domainKey, BufferedImage imagemCifrada) throws IOException, NoSuchAlgorithmException, NoSuchPaddingException, InvalidKeyException, IllegalBlockSizeException, BadPaddingException {
-        ByteArrayOutputStream baos = new ByteArrayOutputStream();
-        ImageIO.write(imagemCifrada, "jpg", baos);
-        byte[] bytesImagemCifrada = baos.toByteArray();
+    public static BufferedImage decifrarImagem(SecretKey domainKey, BufferedImage imagemCifrada, String imageName) throws IOException, NoSuchAlgorithmException, NoSuchPaddingException, InvalidKeyException, IllegalBlockSizeException, BadPaddingException {
+        ByteArrayOutputStream baos1 = new ByteArrayOutputStream();
+        ImageIO.write(imagemCifrada, "jpg", baos1);
+        byte[] bytesImagemCifrada = baos1.toByteArray();
 
         Cipher c = Cipher.getInstance("RSA");
         c.init(Cipher.DECRYPT_MODE, domainKey);
-        return c.doFinal(bytesImagemCifrada);
+
+        ByteArrayInputStream inStreambj = new ByteArrayInputStream(c.doFinal(bytesImagemCifrada)); 
+        
+        return ImageIO.read(inStreambj);
     }
 
     public static void pedirPublicKey(String dev_id) {
@@ -466,6 +473,58 @@ public class IoTDevice {
         ks.setKeyEntry(alias, domainKey, password, null);
         fis.close();
         fos.close();
+    }
+
+    /**
+     * Envia a assinatura do cliente 4.2.1
+     * @param nonce
+     * @param privateKey
+     * @param out
+     * @throws SignatureException
+     * @throws InvalidKeyException
+     * @throws NoSuchAlgorithmException
+     * @throws IOException
+     */
+    public static void isRegistered(long nonce, PrivateKey privateKey, ObjectOutputStream out) throws SignatureException, InvalidKeyException, NoSuchAlgorithmException, IOException {
+        Signature s = Signature.getInstance("MD5withRSA");
+        s.initSign(privateKey);
+        byte[] buf = longToBytes(nonce);
+        s.update(buf);
+        out.writeObject(s.sign());
+    }
+
+    /**
+     * Envia o nonce com a assinatura do cliente e o seu certificado 4.2.1
+     * @param nonce
+     * @param privateKey
+     * @param cert
+     * @param out
+     * @throws NoSuchAlgorithmException
+     * @throws InvalidKeyException
+     * @throws SignatureException
+     * @throws IOException
+     */
+    public static void isNotRegistered(long nonce, PrivateKey privateKey, Certificate cert, ObjectOutputStream out) throws NoSuchAlgorithmException, InvalidKeyException, SignatureException, IOException {
+        Signature s = Signature.getInstance("MD5withRSA");
+        s.initSign(privateKey);
+        byte[] buf = longToBytes(nonce);
+        s.update(buf);
+        out.writeObject(nonce);
+        out.writeObject(s.sign());
+        out.writeObject(cert);
+    }
+
+    /**
+     * Transforma um long para um array de bytes
+     * @param numeroLong
+     * @return
+     */
+    public static byte[] longToBytes(long numeroLong) {
+        byte[] byteArray = new byte[Long.BYTES];
+        for (int i = 0; i < Long.BYTES; i++) {
+            byteArray[i] = (byte) (numeroLong >> (i * 8));
+        }
+        return byteArray;
     }
 
 }

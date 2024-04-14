@@ -13,9 +13,11 @@ import java.security.KeyManagementException;
 import java.security.KeyStore;
 import java.security.KeyStoreException;
 import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
 import java.security.UnrecoverableKeyException;
 import java.security.cert.CertificateException;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.Scanner;
 import java.awt.image.BufferedImage;
 import javax.imageio.ImageIO;
@@ -797,4 +799,28 @@ public class IoTServer{
 		}
 		
 	}
+
+	public static long nonceGen() {
+		// Criar um SecureRandom para gerar bytes aleatórios
+        SecureRandom secureRandom = new SecureRandom();
+
+        // Criar um array de bytes para armazenar o nonce de 8 bytes
+        byte[] nonceBytes = new byte[8];
+
+        // Preencher o array de bytes com valores aleatórios
+        secureRandom.nextBytes(nonceBytes);
+
+        // Converter os bytes para um long
+        return bytesToLong(nonceBytes);
+	}
+
+	// Método para converter bytes para um long
+    private static long bytesToLong(byte[] bytes) {
+        long result = 0;
+        for (int i = 0; i < bytes.length; i++) {
+            result <<= 8;
+            result |= (bytes[i] & 0xFF);
+        }
+        return result;
+    }
 }
