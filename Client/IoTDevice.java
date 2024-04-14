@@ -527,4 +527,6 @@ public class IoTDevice {
         return byteArray;
     }
 
+
+
 }

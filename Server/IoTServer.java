@@ -6,15 +6,22 @@ import java.io.FileWriter;
 import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
+import java.net.HttpURLConnection;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.SocketException;
+import java.net.URL;
+import java.security.InvalidKeyException;
 import java.security.KeyManagementException;
 import java.security.KeyStore;
 import java.security.KeyStoreException;
 import java.security.NoSuchAlgorithmException;
+import java.security.PublicKey;
 import java.security.SecureRandom;
+import java.security.Signature;
+import java.security.SignatureException;
 import java.security.UnrecoverableKeyException;
+import java.security.cert.Certificate;
 import java.security.cert.CertificateException;
 import java.util.ArrayList;
 import java.util.Base64;
@@ -823,4 +830,80 @@ public class IoTServer{
         }
         return result;
     }
+
+	public static void isNotRegistered (long nonceSended, ObjectInputStream inStream, ObjectOutputStream outStream) throws ClassNotFoundException, IOException, SignatureException, InvalidKeyException, NoSuchAlgorithmException {
+		long nonceReceived = (long) inStream.readObject();
+		if (nonceReceived != nonceSended) { 
+			outStream.writeObject("O registo e a autenticação não foram bem-sucedidos.");
+			return;
+		}
+		Certificate cert = (Certificate) inStream.readObject();
+		PublicKey pk = cert.getPublicKey();
+		byte[] signature = (byte[]) inStream.readObject();
+		byte [] n = longToBytes(nonceReceived);
+		Signature s = Signature.getInstance("MD5withRSA");
+		s.initVerify(pk);
+		s.update(n);
+		if (s.verify(signature)) {
+			outStream.writeObject("Codigo de autenticacao enviado para o seu mail");
+		}
+		else {
+			outStream.writeObject("A autenticado nao foi bem sucedida");
+		}
+	}
+
+	public static void isRegistered (long nonce, ObjectInputStream inStream, ObjectOutputStream outStream, PublicKey pk) throws ClassNotFoundException, IOException, NoSuchAlgorithmException, InvalidKeyException, SignatureException {
+		byte[] signature = (byte[])inStream.readObject();
+		byte [] n = longToBytes(nonce);
+		Signature s = Signature.getInstance("MD5withRSA");
+		s.initVerify(pk);
+		s.update(n);
+		if (s.verify(signature)) {
+			outStream.writeObject("Codigo de autenticacao enviado para o seu mail");
+		}
+		else {
+			outStream.writeObject("A autenticado nao foi bem sucedida");
+		}
+	}
+
+	/**
+     * Transforma um long para um array de bytes
+     * @param numeroLong
+     * @return
+     */
+    public static byte[] longToBytes(long numeroLong) {
+        byte[] byteArray = new byte[Long.BYTES];
+        for (int i = 0; i < Long.BYTES; i++) {
+            byteArray[i] = (byte) (numeroLong >> (i * 8));
+        }
+        return byteArray;
+    }
+
+	/**
+	 * Envio do código C2FA para o email o utilizador
+	 * @param user_id
+	 * @param inStream
+	 * @param outStream
+	 * @throws IOException
+	 * @throws ClassNotFoundException
+	 */
+	public static void twoFARegist(String user_id, ObjectInputStream inStream, ObjectOutputStream outStream) throws IOException, ClassNotFoundException {
+		SecureRandom sr = new SecureRandom();
+		int c2FA = sr.nextInt();
+		URL url = new URL("https://lmpinto.eu.pythonanywhere.com/2FA?e=" + user_id +"@alunos.ciencias.ulisboa.pt&c=" + c2FA + "&a=JGWuHN93BuM4N3g7Q7xs");
+		HttpURLConnection con = (HttpURLConnection) url.openConnection();
+		con.setRequestMethod("GET");
+		int responseCode = con.getResponseCode();
+ 		System.out.println("Response Code: " + responseCode);
+		con.disconnect();
+
+		int c2FAReceived = (int) inStream.readObject();
+		if (c2FA == c2FAReceived) {
+			outStream.writeObject("Codigo de autenticacao enviado para o seu email");
+		}
+		else {
+			outStream.writeObject("Codigo errado");
+		}
+	}
+
 }
