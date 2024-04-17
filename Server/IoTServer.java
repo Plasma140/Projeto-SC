@@ -2,6 +2,7 @@ package Server;
 
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.io.ObjectInputStream;
@@ -13,9 +14,12 @@ import java.net.SocketException;
 import java.net.URL;
 import java.security.InvalidKeyException;
 import java.security.KeyManagementException;
+import java.security.KeyPair;
+import java.security.KeyPairGenerator;
 import java.security.KeyStore;
 import java.security.KeyStoreException;
 import java.security.NoSuchAlgorithmException;
+import java.security.PrivateKey;
 import java.security.PublicKey;
 import java.security.SecureRandom;
 import java.security.Signature;
@@ -23,10 +27,21 @@ import java.security.SignatureException;
 import java.security.UnrecoverableKeyException;
 import java.security.cert.Certificate;
 import java.security.cert.CertificateException;
+import java.security.cert.CertificateFactory;
+import java.security.cert.X509Certificate;
+import java.security.spec.InvalidKeySpecException;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Scanner;
 import java.awt.image.BufferedImage;
+
+import javax.crypto.BadPaddingException;
+import javax.crypto.Cipher;
+import javax.crypto.IllegalBlockSizeException;
+import javax.crypto.NoSuchPaddingException;
+import javax.crypto.SecretKey;
+import javax.crypto.SecretKeyFactory;
+import javax.crypto.spec.PBEKeySpec;
 import javax.imageio.ImageIO;
 import javax.net.ssl.KeyManagerFactory;
 import javax.net.ssl.SSLContext;
@@ -46,6 +61,7 @@ public class IoTServer{
 	private static String keyStorePath;
 	private static String keyStorePassword;
 	private static String twoFA_APIKey;
+	private static KeyStore keyStore;
 
 
 
@@ -67,9 +83,28 @@ public class IoTServer{
         
 		try {
 			// Configura o keystore para o servidor
-            KeyStore keyStore = KeyStore.getInstance("JCEKS");
+            keyStore = KeyStore.getInstance("JCEKS");
             FileInputStream kfile = new FileInputStream(keyStorePath);
             keyStore.load(kfile, keyStorePassword.toCharArray());
+
+			//Gerar chave privada do utilizador
+            KeyPairGenerator keyPairGenerator = KeyPairGenerator.getInstance("RSA"); // ou outro algoritmo de sua escolha
+            keyPairGenerator.initialize(2048); // especifica o tamanho da chave, neste caso 2048 bits
+            KeyPair keyPair = keyPairGenerator.generateKeyPair();
+            PrivateKey privateKey = keyPair.getPrivate();
+            /////////////////////////certificado ou puro java ou java com comandos keytool
+
+			
+			if (!keyStore.containsAlias("ServerSecKey")) {
+				byte[] salt = { (byte) 0xc9, (byte) 0x36, (byte) 0x78, (byte) 0x99, (byte) 0x52, (byte) 0x3e, (byte) 0xea, (byte) 0xf2 };
+				// Generate a SecretKey based on the password
+				PBEKeySpec keySpec = new PBEKeySpec(passCypher.toCharArray(), salt, 20); // pass, salt, iterations
+				SecretKeyFactory kf = SecretKeyFactory.getInstance("PBEWithHmacSHA256AndAES_128");
+				SecretKey key = kf.generateSecret(keySpec);
+				keyStore.setKeyEntry("ServerSecKey", key, passCypher.toCharArray(), null);
+				encriptUserFile(key, "Server/users.txt", passCypher);
+			}
+
 
             // Configura o gerenciador de chaves para o SSLContext
             KeyManagerFactory keyManagerFactory = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
@@ -92,7 +127,7 @@ public class IoTServer{
 				newServerThread.start();
 		    }
 
-		} catch (IOException | NoSuchAlgorithmException | KeyStoreException | CertificateException | UnrecoverableKeyException | KeyManagementException e) {
+		} catch (IOException | NoSuchAlgorithmException | KeyStoreException | CertificateException | UnrecoverableKeyException | KeyManagementException | InvalidKeySpecException | InvalidKeyException | NoSuchPaddingException | IllegalBlockSizeException | BadPaddingException e) {
 			System.err.println(e.getMessage());
 			System.exit(-1);
 		}
@@ -131,8 +166,26 @@ public class IoTServer{
 				FileWriter fWriter = new FileWriter(f, true);
 
 				user = (String)inStream.readObject();//Lê o user
-				passwd = (String)inStream.readObject();//Lê a pass
-				user_pass = user + ":" + passwd;
+				boolean userExist = verifyUser(user, (SecretKey) keyStore.getKey("ServerSecKey", passCypher.toCharArray()), f, passCypher);
+				outStream.writeObject(userExist);
+				long nonce = nonceGen();
+				outStream.writeObject(nonce);
+				if (!userExist) {
+					isNotRegistered(user, nonce, inStream, outStream);
+					SecretKey secKey = (SecretKey) keyStore.getKey(f, passCypher.toCharArray());
+					encriptUserFile(secKey, f, passCypher);
+				}
+				else {
+					// Carrega o certificado de um arquivo
+					FileInputStream fis = new FileInputStream("Server/stores/" + user + ".crt");
+					CertificateFactory cf = CertificateFactory.getInstance("X.509");
+					X509Certificate cert = (X509Certificate) cf.generateCertificate(fis);
+					isRegistered(nonce, inStream, outStream, cert.getPublicKey());
+					SecretKey secKey = (SecretKey) keyStore.getKey(f, passCypher.toCharArray());
+					encriptUserFile(secKey, f, passCypher);
+				}
+				//passwd = (String)inStream.readObject();//Lê a pass
+				//user_pass = user + ":" + passwd;
 				System.out.println("thread: depois de receber a password e o user");
 				
 				if(!sFile.hasNextLine()) {
@@ -320,7 +373,7 @@ public class IoTServer{
 
 /*************************************************************************************************************************************/
 
-			} catch (IOException | NullPointerException | ClassNotFoundException e) {
+			} catch (Exception e) {
 				e.printStackTrace();
 			}
 		}
@@ -807,6 +860,11 @@ public class IoTServer{
 		
 	}
 
+//-----------------------------------------------------------------------//
+	/**
+	 * Cria um nonce aleatorio de 8 bytes
+	 * @return
+	 */
 	public static long nonceGen() {
 		// Criar um SecureRandom para gerar bytes aleatórios
         SecureRandom secureRandom = new SecureRandom();
@@ -821,7 +879,11 @@ public class IoTServer{
         return bytesToLong(nonceBytes);
 	}
 
-	// Método para converter bytes para um long
+	/**
+	 * Método para converter bytes para um long
+	 * @param bytes
+	 * @return
+	 */
     private static long bytesToLong(byte[] bytes) {
         long result = 0;
         for (int i = 0; i < bytes.length; i++) {
@@ -831,38 +893,51 @@ public class IoTServer{
         return result;
     }
 
-	public static void isNotRegistered (long nonceSended, ObjectInputStream inStream, ObjectOutputStream outStream) throws ClassNotFoundException, IOException, SignatureException, InvalidKeyException, NoSuchAlgorithmException {
+	public static void isNotRegistered (String user, long nonceSended, ObjectInputStream inStream, ObjectOutputStream outStream) throws Exception {
 		long nonceReceived = (long) inStream.readObject();
 		if (nonceReceived != nonceSended) { 
 			outStream.writeObject("O registo e a autenticação não foram bem-sucedidos.");
 			return;
 		}
-		Certificate cert = (Certificate) inStream.readObject();
-		PublicKey pk = cert.getPublicKey();
 		byte[] signature = (byte[]) inStream.readObject();
 		byte [] n = longToBytes(nonceReceived);
+		//Certificate cert = (Certificate) inStream.readObject();
+		//PublicKey pk = cert.getPublicKey();
+
+		int fileSize = inStream.readInt();
+		byte[] streamImagem = inStream.readNBytes(fileSize*4);
+		File file = new File("Server/stores/" + user + ".cer");
+		FileOutputStream os = new FileOutputStream(file);
+		os.write(streamImagem);
+		os.close();
+
+		Certificate cert = loadCertificate(file);
+		PublicKey pk = cert.getPublicKey();
+		
 		Signature s = Signature.getInstance("MD5withRSA");
 		s.initVerify(pk);
 		s.update(n);
 		if (s.verify(signature)) {
-			outStream.writeObject("Codigo de autenticacao enviado para o seu mail");
+			outStream.writeObject(true);	
 		}
 		else {
-			outStream.writeObject("A autenticado nao foi bem sucedida");
+			outStream.writeObject(false);;
 		}
 	}
 
-	public static void isRegistered (long nonce, ObjectInputStream inStream, ObjectOutputStream outStream, PublicKey pk) throws ClassNotFoundException, IOException, NoSuchAlgorithmException, InvalidKeyException, SignatureException {
+	public static boolean isRegistered (long nonce, ObjectInputStream inStream, ObjectOutputStream outStream, PublicKey pk) throws ClassNotFoundException, IOException, NoSuchAlgorithmException, InvalidKeyException, SignatureException {
 		byte[] signature = (byte[])inStream.readObject();
 		byte [] n = longToBytes(nonce);
 		Signature s = Signature.getInstance("MD5withRSA");
 		s.initVerify(pk);
 		s.update(n);
 		if (s.verify(signature)) {
-			outStream.writeObject("Codigo de autenticacao enviado para o seu mail");
+			outStream.writeObject(true);
+			return true;
 		}
 		else {
-			outStream.writeObject("A autenticado nao foi bem sucedida");
+			outStream.writeObject(false);
+			return false;
 		}
 	}
 
@@ -899,11 +974,88 @@ public class IoTServer{
 
 		int c2FAReceived = (int) inStream.readObject();
 		if (c2FA == c2FAReceived) {
-			outStream.writeObject("Codigo de autenticacao enviado para o seu email");
+			outStream.writeObject(true);
 		}
 		else {
-			outStream.writeObject("Codigo errado");
+			outStream.writeObject(false);
 		}
 	}
+
+	private void encriptUserFile(SecretKey key, String fileName, String passCypher) throws NoSuchAlgorithmException, InvalidKeySpecException, NoSuchPaddingException, InvalidKeyException, IOException, IllegalBlockSizeException, BadPaddingException {
+		// Initialize Cipher with the SecretKey
+        Cipher c = Cipher.getInstance("PBEWithHmacSHA256AndAES_128");
+        c.init(Cipher.ENCRYPT_MODE, key);
+
+		// Read the contents of the file and encrypt them
+        FileInputStream fis = new FileInputStream(fileName);
+        byte[] input = new byte[fis.available()];
+		fis.read(input);
+        fis.close();
+        byte[] encryptedData = c.doFinal(input);
+
+		// Write the encrypted data back to the file
+        FileOutputStream fos = new FileOutputStream(fileName);
+        fos.write(encryptedData);
+        fos.close();
+	}
+
+	public static void decryptUserFile(SecretKey key, String fileName, String password) throws NoSuchAlgorithmException, NoSuchPaddingException, InvalidKeyException, IOException, IllegalBlockSizeException, BadPaddingException {
+        // Initialize Cipher with the SecretKey
+        Cipher cipher = Cipher.getInstance("PBEWithHmacSHA256AndAES_128");
+        cipher.init(Cipher.DECRYPT_MODE, key);
+
+        // Read the encrypted contents of the file and decrypt them
+        FileInputStream fis = new FileInputStream(fileName);
+        byte[] input = new byte[fis.available()];
+        fis.read(input);
+        fis.close();
+        byte[] decryptedData = cipher.doFinal(input);
+
+        // Write the decrypted data back to the file
+        FileOutputStream fos = new FileOutputStream(fileName);
+        fos.write(decryptedData);
+        fos.close();
+    }
+
+	public static boolean verifyUser(String user, SecretKey key, String fileName, String password) throws InvalidKeyException, NoSuchAlgorithmException, NoSuchPaddingException, IllegalBlockSizeException, BadPaddingException, IOException{
+		boolean result = false;
+		decryptUserFile(key, fileName, password);
+		File users = new File(fileName);
+		Scanner sFile = new Scanner(users);
+		if(!sFile.hasNextLine()) {
+			sFile.close();
+			return result;
+		}
+		else {
+			while(sFile.hasNextLine()) {
+				String user_pass_file = sFile.nextLine();
+				int index = user_pass_file.indexOf(":");
+				String user_file = user_pass_file.substring(0, index);
+				
+				if (user.equals(user_file)) {
+					result = true;
+					break;
+				}
+			}
+		}
+		sFile.close();
+		return result;
+	}
+
+	public static Certificate loadCertificate(File filePath) throws Exception {
+        // Carregar o arquivo de certificado
+        FileInputStream inputStream = new FileInputStream(filePath);
+        
+        // Criar um CertificateFactory para certificados X.509
+        CertificateFactory certificateFactory = CertificateFactory.getInstance("X.509");
+        
+        // Gerar o certificado a partir do InputStream
+        Certificate certificate = certificateFactory.generateCertificate(inputStream);
+        
+        // Fechar o fluxo de entrada
+        inputStream.close();
+        
+        return certificate;
+    }
 
 }

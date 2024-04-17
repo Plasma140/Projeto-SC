@@ -13,6 +13,8 @@ import java.io.OutputStream;
 import java.net.Socket;
 import java.security.InvalidKeyException;
 import java.security.KeyManagementException;
+import java.security.KeyPair;
+import java.security.KeyPairGenerator;
 import java.security.KeyStore;
 import java.security.KeyStore.SecretKeyEntry;
 import java.security.KeyStoreException;
@@ -45,8 +47,8 @@ import javax.net.ssl.TrustManagerFactory;
 
 public class IoTDevice {
 
-    private static String keyStorePath;
-    private static String trustStorePath;
+    private static String keyStoreName;
+    private static String truststoreName;
     
     public static void main(String[] args) {  
 
@@ -55,8 +57,8 @@ public class IoTDevice {
         String serverAddress = args[0];
         String ip = serverAddress.split(":")[0];
         int port = Integer.parseInt(serverAddress.split(":")[1]);
-        trustStorePath = args[1];
-        keyStorePath = args[2];
+        truststoreName = args[1];
+        keyStoreName = args[2];
         String keyStorePassword = args[3];
         String dev_id = args[4];
         String user_id = args[5];
@@ -64,68 +66,99 @@ public class IoTDevice {
         IoTDevice myClient2 = new IoTDevice();
 
         SSLSocket cSoc;
-        String user = null;
-        String pass = null;
+        //String user = null;
+        //String pass = null;
         Scanner sc = new Scanner(System.in);
 
         try {
             // Configura o keystore para o cliente //
+            String keyStorePath = "/Client/stores/" + keyStoreName + ".jceks";
+            File keyStoreFile = new File(keyStorePath);
             KeyStore keyStore = KeyStore.getInstance("JCEKS");
-            FileInputStream kfile = new FileInputStream(keyStorePath);
+            FileInputStream kfile = new FileInputStream(keyStoreFile);
             keyStore.load(kfile, keyStorePassword.toCharArray());
 
+            //Gerar chave privada do utilizador
+            KeyPairGenerator keyPairGenerator = KeyPairGenerator.getInstance("RSA"); // ou outro algoritmo de sua escolha
+            keyPairGenerator.initialize(2048); // especifica o tamanho da chave, neste caso 2048 bits
+            KeyPair keyPair = keyPairGenerator.generateKeyPair();
+            PrivateKey privateKey = keyPair.getPrivate();
+            /////////////////////////certificado ou puro java ou java com comandos keytool
+            
             // Configura o gerenciador de chaves para o SSLContext //
             KeyManagerFactory keyManagerFactory = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
             keyManagerFactory.init(keyStore, keyStorePassword.toCharArray());
-
+            
             // Configura o truststore para o cliente //
-            trustStorePath = "/Client/stores/truststore.jks";
+            String trustStorePath = "/Client/stores/" + truststoreName + ".jceks";
+            File truthStorFile = new File(trustStorePath);
             KeyStore trustStore = KeyStore.getInstance("JCEKS");
-            FileInputStream tFile = new FileInputStream(trustStorePath);
+            FileInputStream tFile = new FileInputStream(truthStorFile);
             trustStore.load(tFile, keyStorePassword.toCharArray());
-
+            
             // Configura o gerenciador de trust para o SSLContext //
             TrustManagerFactory trustManagerFactory = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
             trustManagerFactory.init(trustStore);
-
+            
             // Configura o contexto SSL //
             SSLContext sslContext = SSLContext.getInstance("TLS");
             sslContext.init(keyManagerFactory.getKeyManagers(), trustManagerFactory.getTrustManagers(), null);
-
+            
             // Cria o socket SSL //
             SSLSocketFactory socketFactory = sslContext.getSocketFactory();
             cSoc = (SSLSocket) socketFactory.createSocket(ip, port);
-
+            
             ObjectInputStream in = new ObjectInputStream(cSoc.getInputStream());
             ObjectOutputStream out = new ObjectOutputStream(cSoc.getOutputStream());
-
-            System.err.println("Introduzir Username");
-            user = sc.nextLine();
-            System.err.println("Introduzir Password");
-            pass = sc.nextLine();
             
-            out.writeObject(user);// Escreve user
-            out.writeObject(pass);// Escreve pass
-            String fromServer = (String) in.readObject();//Lê se o user foi encontrado
-            String autentication = (String) in.readObject();//Lê se o user está autenticado
-            Boolean correctPass = (Boolean) in.readObject();//Lê se a pass está certa
-            if (correctPass) {
-                System.err.println(fromServer + autentication);
-            }
-            else {
-                System.err.print(fromServer);
-            }
-            while (!correctPass) {
-                System.err.println(autentication);
-                System.err.println("Introduzir Password");
-                pass = sc.nextLine();
-                out.writeObject(pass);// Escreve pass caso esteja errada
-                autentication = (String) in.readObject();//Lê se a pass está errada | novo user
-                correctPass = (Boolean) in.readObject();//Lê se a pass está certa
-                if (correctPass) {
-                    System.err.println(fromServer + autentication);
+            //System.err.println("Introduzir Username");
+            //user = sc.nextLine();
+            //System.err.println("Introduzir Password");
+            //pass = sc.nextLine();
+            
+            //Certificate cert = ;
+            
+            //keyStore.setKeyEntry(user_id, privateKey, keyStorePassword.toCharArray(), cert);
+            
+            out.writeObject(user_id);// Escreve user
+            //out.writeObject(cert);// Escreve pass
+            //String fromServer = (String) in.readObject();//Lê se o user foi encontrado
+            boolean autentication = (boolean) in.readObject();//Lê se o user está registado
+            long nonce = (long) in.readObject();
+            //Boolean correctPass = (Boolean) in.readObject();//Lê se a pass está certa
+            if (!autentication) {
+                //isNotRegistered(nonce, (PrivateKey) keyStore.getKey(keyStorePath, keyStorePassword.toCharArray()), cert, out);
+                boolean registed = (boolean) in.readObject();
+                if (registed) {
+                    System.out.println("Codigo de autenticacao enviado para o seu mail");
+                }
+                else {
+                    System.out.println("A autenticado nao foi bem sucedida");
+                    return;
                 }
             }
+            else {
+                isRegistered(nonce, (PrivateKey) keyStore.getKey(keyStorePath, keyStorePassword.toCharArray()), out);
+                boolean registed = (boolean) in.readObject();
+                if (registed) {
+                    System.out.println("Codigo de autenticacao enviado para o seu mail");
+                }
+                else {
+                    System.out.println("A autenticado nao foi bem sucedida");
+                }
+
+            }
+            //while (!correctPass) {
+            //    System.err.println(autentication);
+            //    System.err.println("Introduzir Password");
+            //    pass = sc.nextLine();
+            //    out.writeObject(pass);// Escreve pass caso esteja errada
+            //    autentication = (String) in.readObject();//Lê se a pass está errada | novo user
+            //    correctPass = (Boolean) in.readObject();//Lê se a pass está certa
+            //    if (correctPass) {
+            //        System.err.println(fromServer + autentication);
+            //    }
+            //}
 /*************************************************************************************************************************************/
             Boolean correctDev_id = false;
             Boolean existId = false;
@@ -292,7 +325,7 @@ public class IoTDevice {
 
             cSoc.close();
 
-        } catch (IOException | ClassNotFoundException | KeyStoreException | NoSuchAlgorithmException | UnrecoverableKeyException | CertificateException | KeyManagementException e) {
+        } catch (IOException | ClassNotFoundException | KeyStoreException | NoSuchAlgorithmException | UnrecoverableKeyException | CertificateException | KeyManagementException | InvalidKeyException | SignatureException e) {
             e.printStackTrace();
         }
     }
@@ -392,15 +425,17 @@ public class IoTDevice {
     /**
      * Cifra os dados a enviar (imagem e/ou temperatura) com as chaves de todos os dominios aos quais o utilizador pertence e envia para os respetivos dominios 4.4
      * @param domainKeys
-     * @throws NoSuchPaddingException 
-     * @throws NoSuchAlgorithmException 
-     * @throws InvalidKeyException 
-     * @throws BadPaddingException 
-     * @throws IllegalBlockSizeException 
+     * @param content
+     * @return
+     * @throws NoSuchAlgorithmException
+     * @throws NoSuchPaddingException
+     * @throws InvalidKeyException
+     * @throws IllegalBlockSizeException
+     * @throws BadPaddingException
      */
     public static List<byte[]> enviarDadosServer(SecretKey[] domainKeys, byte[] content) throws NoSuchAlgorithmException, NoSuchPaddingException, InvalidKeyException, IllegalBlockSizeException, BadPaddingException {
         List<byte[]> contentToSend= new ArrayList<>(); // talvez fazer com um Map onde o nome do dominio é a key
-        Cipher c = Cipher.getInstance("PBEWithHmacSHA1AndAES_128");
+        Cipher c = Cipher.getInstance("PBEWithHmacSHA256AndAES_128");
         for (SecretKey domainKey : domainKeys) {
             c.init(Cipher.ENCRYPT_MODE, domainKey);
             contentToSend.add(c.doFinal(content));
@@ -466,9 +501,9 @@ public class IoTDevice {
      */
     public static void storeSecKey(SecretKey domainKey, String alias, char[] password) throws KeyStoreException, NoSuchAlgorithmException, CertificateException, IOException {
         KeyStore ks = KeyStore.getInstance("JCEKS");
-        FileInputStream fis = new FileInputStream(keyStorePath);
+        FileInputStream fis = new FileInputStream(keyStoreName);
         ks.load(fis, password);
-        FileOutputStream fos = new FileOutputStream(keyStorePath);
+        FileOutputStream fos = new FileOutputStream(keyStoreName);
         ks.store(fos, password);
         ks.setKeyEntry(alias, domainKey, password, null);
         fis.close();
@@ -504,14 +539,25 @@ public class IoTDevice {
      * @throws SignatureException
      * @throws IOException
      */
-    public static void isNotRegistered(long nonce, PrivateKey privateKey, Certificate cert, ObjectOutputStream out) throws NoSuchAlgorithmException, InvalidKeyException, SignatureException, IOException {
+    public static void isNotRegistered(String user_id, long nonce, PrivateKey privateKey, Certificate cert, ObjectOutputStream out) throws NoSuchAlgorithmException, InvalidKeyException, SignatureException, IOException {
         Signature s = Signature.getInstance("MD5withRSA");
         s.initSign(privateKey);
         byte[] buf = longToBytes(nonce);
         s.update(buf);
         out.writeObject(nonce);
         out.writeObject(s.sign());
-        out.writeObject(cert);
+        //out.writeObject(cert);
+        String filePath = "Client/stores/" + user_id + ".cer";
+        out.writeInt(filePath.length());
+
+		FileInputStream fileInputStream = new FileInputStream(filePath);
+        
+		byte[] buffer = new byte[4*1024];
+		int bytesRead;
+		while ((bytesRead = fileInputStream.read(buffer)) != -1) {
+			out.write(buffer, 0, bytesRead);
+		}
+		fileInputStream.close();
     }
 
     /**
@@ -527,6 +573,20 @@ public class IoTDevice {
         return byteArray;
     }
 
+    public static void c2fa(ObjectOutputStream out, ObjectInputStream in) throws IOException, ClassNotFoundException {
+        Scanner scanner = new Scanner(System.in);
+        System.err.println("“Introduza o código enviado pelo servidor:");
+        scanner.close();
+        String codigo = scanner.nextLine();
+        out.writeObject(codigo);
 
+        boolean c2FAvalid = (boolean) in.readObject();
+        if (c2FAvalid) {
+            System.err.println("Autenticação concluida");
+        }
+        else {
+            System.err.println("Codigo invalido");
+        }
+    }
 
 }
