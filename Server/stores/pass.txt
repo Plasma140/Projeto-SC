@@ -1,1 +1,2 @@
-server
+Server pass - server
+SecretKey pass - server

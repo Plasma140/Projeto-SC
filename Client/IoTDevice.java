@@ -26,6 +26,7 @@ import java.security.SignatureException;
 import java.security.UnrecoverableKeyException;
 import java.security.cert.Certificate;
 import java.security.cert.CertificateException;
+import java.security.cert.CertificateFactory;
 import java.security.spec.InvalidKeySpecException;
 import java.util.ArrayList;
 import java.util.List;
@@ -72,25 +73,18 @@ public class IoTDevice {
 
         try {
             // Configura o keystore para o cliente //
-            String keyStorePath = "/Client/stores/" + keyStoreName + ".jceks";
+            String keyStorePath = "Client/stores/" + keyStoreName;
             File keyStoreFile = new File(keyStorePath);
             KeyStore keyStore = KeyStore.getInstance("JCEKS");
             FileInputStream kfile = new FileInputStream(keyStoreFile);
             keyStore.load(kfile, keyStorePassword.toCharArray());
-
-            //Gerar chave privada do utilizador
-            KeyPairGenerator keyPairGenerator = KeyPairGenerator.getInstance("RSA"); // ou outro algoritmo de sua escolha
-            keyPairGenerator.initialize(2048); // especifica o tamanho da chave, neste caso 2048 bits
-            KeyPair keyPair = keyPairGenerator.generateKeyPair();
-            PrivateKey privateKey = keyPair.getPrivate();
-            /////////////////////////certificado ou puro java ou java com comandos keytool
             
             // Configura o gerenciador de chaves para o SSLContext //
             KeyManagerFactory keyManagerFactory = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
             keyManagerFactory.init(keyStore, keyStorePassword.toCharArray());
             
             // Configura o truststore para o cliente //
-            String trustStorePath = "/Client/stores/" + truststoreName + ".jceks";
+            String trustStorePath = "Client/stores/" + truststoreName;
             File truthStorFile = new File(trustStorePath);
             KeyStore trustStore = KeyStore.getInstance("JCEKS");
             FileInputStream tFile = new FileInputStream(truthStorFile);
@@ -115,19 +109,19 @@ public class IoTDevice {
             //user = sc.nextLine();
             //System.err.println("Introduzir Password");
             //pass = sc.nextLine();
-            
-            //Certificate cert = ;
-            
-            //keyStore.setKeyEntry(user_id, privateKey, keyStorePassword.toCharArray(), cert);
-            
+
+            File cerFile = new File("Client/stores/" + user_id + "Cer.cer");
+            Certificate cert = loadCertificate(cerFile);
+
             out.writeObject(user_id);// Escreve user
             //out.writeObject(cert);// Escreve pass
             //String fromServer = (String) in.readObject();//Lê se o user foi encontrado
-            boolean autentication = (boolean) in.readObject();//Lê se o user está registado
+            boolean userExist = (boolean) in.readObject();//Lê se o user está registado
             long nonce = (long) in.readObject();
             //Boolean correctPass = (Boolean) in.readObject();//Lê se a pass está certa
-            if (!autentication) {
-                //isNotRegistered(nonce, (PrivateKey) keyStore.getKey(keyStorePath, keyStorePassword.toCharArray()), cert, out);
+            if (!userExist) {
+                isNotRegistered(user_id, nonce, (PrivateKey) keyStore.getKey(user_id, keyStorePassword.toCharArray()), cert, out);
+                System.out.println("nonce");
                 boolean registed = (boolean) in.readObject();
                 if (registed) {
                     System.out.println("Codigo de autenticacao enviado para o seu mail");
@@ -159,6 +153,7 @@ public class IoTDevice {
             //        System.err.println(fromServer + autentication);
             //    }
             //}
+            System.out.println("chegouuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu");
 /*************************************************************************************************************************************/
             Boolean correctDev_id = false;
             Boolean existId = false;
@@ -547,10 +542,11 @@ public class IoTDevice {
         out.writeObject(nonce);
         out.writeObject(s.sign());
         //out.writeObject(cert);
-        String filePath = "Client/stores/" + user_id + ".cer";
-        out.writeInt(filePath.length());
+        String filePath = "Client/stores/" + user_id + "Cer.cer";
+        File file = new File(filePath);
+        out.writeObject(file.length());
 
-		FileInputStream fileInputStream = new FileInputStream(filePath);
+		FileInputStream fileInputStream = new FileInputStream(file);
         
 		byte[] buffer = new byte[4*1024];
 		int bytesRead;
@@ -558,6 +554,8 @@ public class IoTDevice {
 			out.write(buffer, 0, bytesRead);
 		}
 		fileInputStream.close();
+
+        out.writeObject("Registado");
     }
 
     /**
@@ -587,6 +585,22 @@ public class IoTDevice {
         else {
             System.err.println("Codigo invalido");
         }
+    }
+
+    public static Certificate loadCertificate(File filePath) throws CertificateException, IOException {
+        // Carregar o arquivo de certificado
+        FileInputStream inputStream = new FileInputStream(filePath);
+        
+        // Criar um CertificateFactory para certificados X.509
+        CertificateFactory certificateFactory = CertificateFactory.getInstance("X.509");
+        
+        // Gerar o certificado a partir do InputStream
+        Certificate certificate = certificateFactory.generateCertificate(inputStream);
+        
+        // Fechar o fluxo de entrada
+        inputStream.close();
+        
+        return certificate;
     }
 
 }

@@ -7,11 +7,13 @@ import java.io.FileWriter;
 import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
+import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.SocketException;
 import java.net.URL;
+import java.security.InvalidAlgorithmParameterException;
 import java.security.InvalidKeyException;
 import java.security.KeyManagementException;
 import java.security.KeyPair;
@@ -41,7 +43,9 @@ import javax.crypto.IllegalBlockSizeException;
 import javax.crypto.NoSuchPaddingException;
 import javax.crypto.SecretKey;
 import javax.crypto.SecretKeyFactory;
+import javax.crypto.spec.IvParameterSpec;
 import javax.crypto.spec.PBEKeySpec;
+import javax.crypto.spec.PBEParameterSpec;
 import javax.imageio.ImageIO;
 import javax.net.ssl.KeyManagerFactory;
 import javax.net.ssl.SSLContext;
@@ -68,7 +72,7 @@ public class IoTServer{
 	public static void main(String[] args) {
 		port = Integer.parseInt(args[0]);
 		passCypher = args[1];
-		keyStorePath = args[2];
+		keyStorePath = "Server/stores/" + args[2];
 		keyStorePassword = args[3];
 		twoFA_APIKey = args[4];
 
@@ -87,22 +91,18 @@ public class IoTServer{
             FileInputStream kfile = new FileInputStream(keyStorePath);
             keyStore.load(kfile, keyStorePassword.toCharArray());
 
-			//Gerar chave privada do utilizador
-            KeyPairGenerator keyPairGenerator = KeyPairGenerator.getInstance("RSA"); // ou outro algoritmo de sua escolha
-            keyPairGenerator.initialize(2048); // especifica o tamanho da chave, neste caso 2048 bits
-            KeyPair keyPair = keyPairGenerator.generateKeyPair();
-            PrivateKey privateKey = keyPair.getPrivate();
-            /////////////////////////certificado ou puro java ou java com comandos keytool
-
 			
 			if (!keyStore.containsAlias("ServerSecKey")) {
 				byte[] salt = { (byte) 0xc9, (byte) 0x36, (byte) 0x78, (byte) 0x99, (byte) 0x52, (byte) 0x3e, (byte) 0xea, (byte) 0xf2 };
 				// Generate a SecretKey based on the password
-				PBEKeySpec keySpec = new PBEKeySpec(passCypher.toCharArray(), salt, 20); // pass, salt, iterations
+				PBEKeySpec keySpec = new PBEKeySpec(passCypher.toCharArray()/*, salt, 20*/); // pass, salt, iterations
 				SecretKeyFactory kf = SecretKeyFactory.getInstance("PBEWithHmacSHA256AndAES_128");
 				SecretKey key = kf.generateSecret(keySpec);
 				keyStore.setKeyEntry("ServerSecKey", key, passCypher.toCharArray(), null);
+				FileOutputStream fos = new FileOutputStream(keyStorePath);
+				keyStore.store(fos, passCypher.toCharArray());
 				encriptUserFile(key, "Server/users.txt", passCypher);
+				System.out.println("Chave Secreta Criada");
 			}
 
 
@@ -127,7 +127,7 @@ public class IoTServer{
 				newServerThread.start();
 		    }
 
-		} catch (IOException | NoSuchAlgorithmException | KeyStoreException | CertificateException | UnrecoverableKeyException | KeyManagementException | InvalidKeySpecException | InvalidKeyException | NoSuchPaddingException | IllegalBlockSizeException | BadPaddingException e) {
+		} catch (IOException | NoSuchAlgorithmException | KeyStoreException | CertificateException | UnrecoverableKeyException | KeyManagementException | InvalidKeySpecException | InvalidKeyException | NoSuchPaddingException | IllegalBlockSizeException | BadPaddingException | InvalidAlgorithmParameterException e) {
 			System.err.println(e.getMessage());
 			System.exit(-1);
 		}
@@ -154,10 +154,10 @@ public class IoTServer{
 				ObjectInputStream inStream = new ObjectInputStream(socket.getInputStream());
 
 				String user = null;
-				String passwd = null;
-				String user_pass = null;
-				Boolean correctPass = false;
-				Boolean userFound = false;
+				//String passwd = null;
+				//String user_pass = null;
+				//Boolean correctPass = false;
+				//Boolean userFound = false;
 				String dev_id = null;
 
 				String f = "Server/users.txt";
@@ -172,12 +172,12 @@ public class IoTServer{
 				outStream.writeObject(nonce);
 				if (!userExist) {
 					isNotRegistered(user, nonce, inStream, outStream);
-					SecretKey secKey = (SecretKey) keyStore.getKey(f, passCypher.toCharArray());
+					SecretKey secKey = (SecretKey) keyStore.getKey("ServerSecKey", passCypher.toCharArray());
 					encriptUserFile(secKey, f, passCypher);
 				}
 				else {
 					// Carrega o certificado de um arquivo
-					FileInputStream fis = new FileInputStream("Server/stores/" + user + ".crt");
+					FileInputStream fis = new FileInputStream("Server/stores/" + user + "Cer.cer");
 					CertificateFactory cf = CertificateFactory.getInstance("X.509");
 					X509Certificate cert = (X509Certificate) cf.generateCertificate(fis);
 					isRegistered(nonce, inStream, outStream, cert.getPublicKey());
@@ -186,55 +186,55 @@ public class IoTServer{
 				}
 				//passwd = (String)inStream.readObject();//Lê a pass
 				//user_pass = user + ":" + passwd;
-				System.out.println("thread: depois de receber a password e o user");
+				System.out.println("thread: depois ser autenticado");
 				
-				if(!sFile.hasNextLine()) {
-					outStream.writeObject("Novo User Registado."); //autentication
-					outStream.writeObject("Username nao encontrado.\n"); //fromServer
-					outStream.writeObject(true); //correcPass
-					userFound = true;
-					fWriter.write(user_pass + "\n");
-					fWriter.close();
-				}
-				else {
-					while(sFile.hasNextLine()) {
-						String user_pass_file = sFile.nextLine();
-						int index = user_pass_file.indexOf(":");
-						String user_file = user_pass_file.substring(0, index);
-						String pass_file = user_pass_file.substring(index + 1);
-						
-						if (user.equals(user_file)) {
-							outStream.writeObject("Username correto\n"); //fromServer
-							if(passwd.equals(pass_file)) {
-								outStream.writeObject("OK-USER # Utilizador autenticado"); //autentication
-								outStream.writeObject(true); //correcPass
-								userFound = true;
-								break;
-							}
-							else {
-								while (!correctPass) {
-									outStream.writeObject("WRONG-PWD # Password Incorreta"); //autentication
-									outStream.writeObject(false); //correctPass
-									passwd = (String)inStream.readObject();//Lê a pass outra vez
-									if (passwd.equals(pass_file)) {
-										outStream.writeObject("OK-USER # Utilizador autenticado"); //autentication
-										outStream.writeObject(true); //correcPass
-										correctPass = true;
-										userFound = true;
-										break;
-									}
-								}
-							}
-						}
-					}
-				}
-				if (!userFound) {
-					outStream.writeObject("Username nao encontrado.\n"); //fromServer
-					outStream.writeObject("OK-NEW-USER # Novo User Registado."); //autentication
-					outStream.writeObject(true); //correcPass
-					fWriter.write(user_pass + "\n");
-					fWriter.close();
-				}
+				//if(!sFile.hasNextLine()) {
+				//	outStream.writeObject("Novo User Registado."); //autentication
+				//	outStream.writeObject("Username nao encontrado.\n"); //fromServer
+				//	outStream.writeObject(true); //correcPass
+				//	userFound = true;
+				//	fWriter.write(user_pass + "\n");
+				//	fWriter.close();
+				//}
+				//else {
+				//	while(sFile.hasNextLine()) {
+				//		String user_pass_file = sFile.nextLine();
+				//		int index = user_pass_file.indexOf(":");
+				//		String user_file = user_pass_file.substring(0, index);
+				//		String pass_file = user_pass_file.substring(index + 1);
+				//		
+				//		if (user.equals(user_file)) {
+				//			outStream.writeObject("Username correto\n"); //fromServer
+				//			if(passwd.equals(pass_file)) {
+				//				outStream.writeObject("OK-USER # Utilizador autenticado"); //autentication
+				//				outStream.writeObject(true); //correcPass
+				//				userFound = true;
+				//				break;
+				//			}
+				//			else {
+				//				while (!correctPass) {
+				//					outStream.writeObject("WRONG-PWD # Password Incorreta"); //autentication
+				//					outStream.writeObject(false); //correctPass
+				//					passwd = (String)inStream.readObject();//Lê a pass outra vez
+				//					if (passwd.equals(pass_file)) {
+				//						outStream.writeObject("OK-USER # Utilizador autenticado"); //autentication
+				//						outStream.writeObject(true); //correcPass
+				//						correctPass = true;
+				//						userFound = true;
+				//						break;
+				//					}
+				//				}
+				//			}
+				//		}
+				//	}
+				//}
+				//if (!userFound) {
+				//	outStream.writeObject("Username nao encontrado.\n"); //fromServer
+				//	outStream.writeObject("OK-NEW-USER # Novo User Registado."); //autentication
+				//	outStream.writeObject(true); //correcPass
+				//	fWriter.write(user_pass + "\n");
+				//	fWriter.close();
+				//}
 				sFile.close();
 /*************************************************************************************************************************************/
 				System.err.println("device_id");
@@ -904,12 +904,14 @@ public class IoTServer{
 		//Certificate cert = (Certificate) inStream.readObject();
 		//PublicKey pk = cert.getPublicKey();
 
-		int fileSize = inStream.readInt();
-		byte[] streamImagem = inStream.readNBytes(fileSize*4);
+		long fileSize = (long) inStream.readObject();
+		byte[] streamImagem = inStream.readNBytes((int)fileSize*4);
 		File file = new File("Server/stores/" + user + ".cer");
-		FileOutputStream os = new FileOutputStream(file);
+		OutputStream os = new FileOutputStream(file);
 		os.write(streamImagem);
 		os.close();
+		System.out.println((String) inStream.readObject());
+
 
 		Certificate cert = loadCertificate(file);
 		PublicKey pk = cert.getPublicKey();
@@ -965,7 +967,8 @@ public class IoTServer{
 	public static void twoFARegist(String user_id, ObjectInputStream inStream, ObjectOutputStream outStream) throws IOException, ClassNotFoundException {
 		SecureRandom sr = new SecureRandom();
 		int c2FA = sr.nextInt();
-		URL url = new URL("https://lmpinto.eu.pythonanywhere.com/2FA?e=" + user_id +"@alunos.ciencias.ulisboa.pt&c=" + c2FA + "&a=JGWuHN93BuM4N3g7Q7xs");
+		String email = (String)inStream.readObject();
+		URL url = new URL("https://lmpinto.eu.pythonanywhere.com/2FA?e=" + email + "&c=" + c2FA + "&a=JGWuHN93BuM4N3g7Q7xs");
 		HttpURLConnection con = (HttpURLConnection) url.openConnection();
 		con.setRequestMethod("GET");
 		int responseCode = con.getResponseCode();
@@ -979,12 +982,16 @@ public class IoTServer{
 		else {
 			outStream.writeObject(false);
 		}
+
 	}
 
-	private void encriptUserFile(SecretKey key, String fileName, String passCypher) throws NoSuchAlgorithmException, InvalidKeySpecException, NoSuchPaddingException, InvalidKeyException, IOException, IllegalBlockSizeException, BadPaddingException {
+	private void encriptUserFile(SecretKey key, String fileName, String passCypher) throws NoSuchAlgorithmException, InvalidKeySpecException, NoSuchPaddingException, InvalidKeyException, IOException, IllegalBlockSizeException, BadPaddingException, InvalidAlgorithmParameterException {
 		// Initialize Cipher with the SecretKey
         Cipher c = Cipher.getInstance("PBEWithHmacSHA256AndAES_128");
-        c.init(Cipher.ENCRYPT_MODE, key);
+        byte[] salt = { (byte) 0xc9, (byte) 0x36, (byte) 0x78, (byte) 0x99, (byte) 0x52, (byte) 0x3e, (byte) 0xea, (byte) 0xf2 };
+		byte[] iv = { (byte) 0xd3, (byte) 0x45, (byte) 0xb7, (byte) 0x37, (byte) 0x78, (byte) 0x8a, (byte) 0xcd, (byte) 0x2e, (byte) 0xc9, (byte) 0x36, (byte) 0x78, (byte) 0x99, (byte) 0x52, (byte) 0x3e, (byte) 0xea, (byte) 0xf2 };
+		PBEParameterSpec paramSpec = new PBEParameterSpec(salt, 20, new IvParameterSpec(iv));
+		c.init(Cipher.ENCRYPT_MODE, key, paramSpec);
 
 		// Read the contents of the file and encrypt them
         FileInputStream fis = new FileInputStream(fileName);
@@ -999,10 +1006,13 @@ public class IoTServer{
         fos.close();
 	}
 
-	public static void decryptUserFile(SecretKey key, String fileName, String password) throws NoSuchAlgorithmException, NoSuchPaddingException, InvalidKeyException, IOException, IllegalBlockSizeException, BadPaddingException {
+	public static void decryptUserFile(SecretKey key, String fileName, String password) throws NoSuchAlgorithmException, NoSuchPaddingException, InvalidKeyException, IOException, IllegalBlockSizeException, BadPaddingException, InvalidAlgorithmParameterException {
         // Initialize Cipher with the SecretKey
         Cipher cipher = Cipher.getInstance("PBEWithHmacSHA256AndAES_128");
-        cipher.init(Cipher.DECRYPT_MODE, key);
+		byte[] salt = { (byte) 0xc9, (byte) 0x36, (byte) 0x78, (byte) 0x99, (byte) 0x52, (byte) 0x3e, (byte) 0xea, (byte) 0xf2 };
+		byte[] iv = { (byte) 0xd3, (byte) 0x45, (byte) 0xb7, (byte) 0x37, (byte) 0x78, (byte) 0x8a, (byte) 0xcd, (byte) 0x2e, (byte) 0xc9, (byte) 0x36, (byte) 0x78, (byte) 0x99, (byte) 0x52, (byte) 0x3e, (byte) 0xea, (byte) 0xf2 };
+		PBEParameterSpec paramSpec = new PBEParameterSpec(salt, 20, new IvParameterSpec(iv));
+        cipher.init(Cipher.DECRYPT_MODE, key, paramSpec);
 
         // Read the encrypted contents of the file and decrypt them
         FileInputStream fis = new FileInputStream(fileName);
@@ -1015,9 +1025,10 @@ public class IoTServer{
         FileOutputStream fos = new FileOutputStream(fileName);
         fos.write(decryptedData);
         fos.close();
+		System.out.println("Decifrou");
     }
 
-	public static boolean verifyUser(String user, SecretKey key, String fileName, String password) throws InvalidKeyException, NoSuchAlgorithmException, NoSuchPaddingException, IllegalBlockSizeException, BadPaddingException, IOException{
+	public static boolean verifyUser(String user, SecretKey key, String fileName, String password) throws InvalidKeyException, NoSuchAlgorithmException, NoSuchPaddingException, IllegalBlockSizeException, BadPaddingException, IOException, InvalidAlgorithmParameterException{
 		boolean result = false;
 		decryptUserFile(key, fileName, password);
 		File users = new File(fileName);
@@ -1042,7 +1053,7 @@ public class IoTServer{
 		return result;
 	}
 
-	public static Certificate loadCertificate(File filePath) throws Exception {
+	public static Certificate loadCertificate(File filePath) throws CertificateException, IOException{
         // Carregar o arquivo de certificado
         FileInputStream inputStream = new FileInputStream(filePath);
         
