@@ -425,20 +425,24 @@ public class IoTServer{
 			String ownerDomain = null;
 			String dUsers = null;
 			String devices = null;
+			String[] passw = parametros.split("\\s+");
 
 			String user_param = parametros.substring(0, parametros.indexOf(" "));
 			String domain_param = parametros.substring(parametros.indexOf(" ")+1);
+			String domain_pass = passw[2];
 
 			String f = "Server/users.txt";
 			File users = new File(f);
 			Scanner sFile = new Scanner(users);
 
+			Boolean chave_dom = false;
 			Boolean userFounded = false;
 			Boolean domainFounded = false;
 			Boolean ownerFounded = false;
+			
 
 			while (sFile.hasNextLine()) {
-				String user_pass_file = sFile.nextLine();
+				String user_pass_file = sFile.nextLine(); //tem de se tirar pq os users nao tem pass
 				String user_file = user_pass_file.substring(0, user_pass_file.indexOf(":"));
 
 					if (user_file.equals(user_param)) {
@@ -468,7 +472,10 @@ public class IoTServer{
 						domainFounded = true;
 						if (user.equals(ownerDomain)) {
 							ownerFounded = true;
-							break;
+							if(domain_pass.equals(null)) {// tem de ser trocado para como se ver chaves de dominio cifradas com chave de utilizadores 
+								chave_dom = true;
+								break;
+							}
 						}
 						else {
 							break;
