@@ -186,6 +186,9 @@ public class IoTServer{
 				}
 				//passwd = (String)inStream.readObject();//Lê a pass
 				//user_pass = user + ":" + passwd;
+
+				twoFARegist(user, inStream, outStream);
+
 				System.out.println("thread: depois ser autenticado");
 				
 				//if(!sFile.hasNextLine()) {
@@ -973,9 +976,12 @@ public class IoTServer{
 	 */
 	public static void twoFARegist(String user_id, ObjectInputStream inStream, ObjectOutputStream outStream) throws IOException, ClassNotFoundException {
 		SecureRandom sr = new SecureRandom();
-		int c2FA = sr.nextInt();
+		int c2FA = sr.nextInt(100000);
 		String email = (String)inStream.readObject();
+		System.err.println("ainda nao enviou");
+		System.out.println("https://lmpinto.eu.pythonanywhere.com/2FA?e=" + email + "&c=" + c2FA + "&a=JGWuHN93BuM4N3g7Q7xs");
 		URL url = new URL("https://lmpinto.eu.pythonanywhere.com/2FA?e=" + email + "&c=" + c2FA + "&a=JGWuHN93BuM4N3g7Q7xs");
+		System.err.println("ja enviou");
 		HttpURLConnection con = (HttpURLConnection) url.openConnection();
 		con.setRequestMethod("GET");
 		int responseCode = con.getResponseCode();

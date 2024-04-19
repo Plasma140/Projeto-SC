@@ -154,6 +154,9 @@ public class IoTDevice {
             //    }
             //}
             System.out.println("chegouuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu");
+
+            c2fa(out, in);
+
 /*************************************************************************************************************************************/
             Boolean correctDev_id = false;
             Boolean existId = false;
@@ -573,9 +576,12 @@ public class IoTDevice {
 
     public static void c2fa(ObjectOutputStream out, ObjectInputStream in) throws IOException, ClassNotFoundException {
         Scanner scanner = new Scanner(System.in);
-        System.err.println("“Introduza o código enviado pelo servidor:");
+        System.out.println("Por favor introduza o seu email para enviar o codigo de autenticacao");
+        String email = scanner.nextLine();
+        out.writeObject(email);
+        System.err.println("Introduza o codigo enviado pelo servidor:");
+        int codigo = scanner.nextInt();
         scanner.close();
-        String codigo = scanner.nextLine();
         out.writeObject(codigo);
 
         boolean c2FAvalid = (boolean) in.readObject();
