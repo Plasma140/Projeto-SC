@@ -243,19 +243,16 @@ public class IoTServer{
 				System.err.println("device_id");
 				dev_id = (String)inStream.readObject();//Lê o dev_id
 				String user_dev_id = user + ":" + dev_id;
-				while (devices_id.contains(user_dev_id)) {
-					outStream.writeObject(false);//Escreve que o dev_id existe
-					dev_id = (String)inStream.readObject();//Lê o dev_id
-					user_dev_id = user + ":" + dev_id;
-					if (!devices_id.contains(user_dev_id)) {
-						outStream.writeObject(true);//Escreve que o dev_id não existe
-					}
+				if(devices_id.contains(user_dev_id)){
+					outStream.writeObject("NOK-DEVID # Identificador já em uso");
 				}
-				if (!devices_id.contains(user_dev_id)) {
+				else {
 					outStream.writeObject(true);//Escreve que o dev_id não existe
 					devices_id.add(user_dev_id);
+					outStream.writeObject("OK-DEVID");
+					long nonce2 = nonceGen();
+					outStream.writeObject(nonce2);
 				}
-				System.err.println(devices_id);
 /*************************************************************************************************************************************/
 				String app = "Server/app.txt";
 				File apps = new File(app);
