@@ -132,7 +132,7 @@ public class IoTDevice {
                 }
             }
             else {
-                isRegistered(nonce, (PrivateKey) keyStore.getKey(keyStorePath, keyStorePassword.toCharArray()), out);
+                isRegistered(nonce, (PrivateKey) keyStore.getKey(user_id, keyStorePassword.toCharArray()), out);
                 boolean registed = (boolean) in.readObject();
                 if (registed) {
                     System.out.println("Codigo de autenticacao enviado para o seu mail");
@@ -160,19 +160,20 @@ public class IoTDevice {
 /*************************************************************************************************************************************/
             Boolean correctDev_id = false;
             Boolean existId = false;
-            System.err.println("Por favor introduza um numero inteiro para identificar o seu dispositivo");
-            dev_id = sc.nextLine();
-            if (dev_id.equals("")) {
-                while (!existId) {
-                    System.err.println("Por favor introduza um numero inteiro para identificar o seu dispositivo");
-                    dev_id = sc.nextLine();
-                    if (!dev_id.equals("")) {
-                        existId = true;
-                    }
-                }
-            }
+            //System.err.println("Por favor introduza um numero inteiro para identificar o seu dispositivo");
+            //dev_id = sc.nextLine();
+            out.writeObject(dev_id);//Envia dev_id
+            //if (dev_id.equals("")) {
+            //    while (!existId) {
+            //        System.err.println("Por favor introduza um numero inteiro para identificar o seu dispositivo");
+            //        dev_id = sc.nextLine();
+            //        if (!dev_id.equals("")) {
+            //            existId = true;
+            //        }
+            //    }
+            //}
 
-            out.writeObject(dev_id);// Escreve dev_id
+            //out.writeObject(dev_id);// Escreve dev_id
             
             correctDev_id = (Boolean) in.readObject();// Lê se a dev_id já existe ou não
             while (!correctDev_id) {

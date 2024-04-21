@@ -171,17 +171,17 @@ public class IoTServer{
 				long nonce = nonceGen();
 				outStream.writeObject(nonce);
 				if (!userExist) {
-					isNotRegistered(user, nonce, inStream, outStream);
+					isNotRegistered(user, nonce, inStream, outStream, fWriter);
 					SecretKey secKey = (SecretKey) keyStore.getKey("ServerSecKey", passCypher.toCharArray());
 					encriptUserFile(secKey, f, passCypher);
 				}
 				else {
 					// Carrega o certificado de um arquivo
-					FileInputStream fis = new FileInputStream("Server/stores/" + user + "Cer.cer");
+					FileInputStream fis = new FileInputStream("Server/stores/" + user + ".cer");
 					CertificateFactory cf = CertificateFactory.getInstance("X.509");
 					X509Certificate cert = (X509Certificate) cf.generateCertificate(fis);
 					isRegistered(nonce, inStream, outStream, cert.getPublicKey());
-					SecretKey secKey = (SecretKey) keyStore.getKey(f, passCypher.toCharArray());
+					SecretKey secKey = (SecretKey) keyStore.getKey("ServerSecKey", passCypher.toCharArray());
 					encriptUserFile(secKey, f, passCypher);
 				}
 				//passwd = (String)inStream.readObject();//Lê a pass
@@ -903,7 +903,7 @@ public class IoTServer{
         return result;
     }
 
-	public static void isNotRegistered (String user, long nonceSended, ObjectInputStream inStream, ObjectOutputStream outStream) throws Exception {
+	public static void isNotRegistered (String user, long nonceSended, ObjectInputStream inStream, ObjectOutputStream outStream, FileWriter fWriter) throws Exception {
 		long nonceReceived = (long) inStream.readObject();
 		if (nonceReceived != nonceSended) { 
 			outStream.writeObject("O registo e a autenticação não foram bem-sucedidos.");
@@ -916,7 +916,8 @@ public class IoTServer{
 
 		long fileSize = (long) inStream.readObject();
 		byte[] streamImagem = inStream.readNBytes((int)fileSize*4);
-		File file = new File("Server/stores/" + user + ".cer");
+		String certName = "Server/stores/" + user + ".cer";
+		File file = new File(certName);
 		OutputStream os = new FileOutputStream(file);
 		os.write(streamImagem);
 		os.close();
@@ -930,7 +931,9 @@ public class IoTServer{
 		s.initVerify(pk);
 		s.update(n);
 		if (s.verify(signature)) {
-			outStream.writeObject(true);	
+			outStream.writeObject(true);
+			fWriter.write(user + ":" + certName + "\n");
+			fWriter.close();
 		}
 		else {
 			outStream.writeObject(false);;
@@ -978,9 +981,7 @@ public class IoTServer{
 		SecureRandom sr = new SecureRandom();
 		int c2FA = sr.nextInt(100000);
 		String email = (String)inStream.readObject();
-		System.err.println("ainda nao enviou");
-		System.out.println("https://lmpinto.eu.pythonanywhere.com/2FA?e=" + email + "&c=" + c2FA + "&a=JGWuHN93BuM4N3g7Q7xs");
-		URL url = new URL("https://lmpinto.eu.pythonanywhere.com/2FA?e=" + email + "&c=" + c2FA + "&a=JGWuHN93BuM4N3g7Q7xs");
+		URL url = new URL("https://lmpinto.eu.pythonanywhere.com/2FA?e=" + email + "&c=" + c2FA + "&a=" + twoFA_APIKey);
 		System.err.println("ja enviou");
 		HttpURLConnection con = (HttpURLConnection) url.openConnection();
 		con.setRequestMethod("GET");
