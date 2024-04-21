@@ -11,6 +11,7 @@ import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.io.OutputStream;
 import java.net.Socket;
+import java.nio.file.Files;
 import java.security.InvalidKeyException;
 import java.security.KeyManagementException;
 import java.security.KeyPair;
@@ -18,6 +19,7 @@ import java.security.KeyPairGenerator;
 import java.security.KeyStore;
 import java.security.KeyStore.SecretKeyEntry;
 import java.security.KeyStoreException;
+import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.PrivateKey;
 import java.security.PublicKey;
@@ -69,7 +71,6 @@ public class IoTDevice {
         SSLSocket cSoc;
         //String user = null;
         //String pass = null;
-        Scanner sc = new Scanner(System.in);
 
         try {
             // Configura o keystore para o cliente //
@@ -159,7 +160,6 @@ public class IoTDevice {
 
 /*************************************************************************************************************************************/
             Boolean correctDev_id = false;
-            Boolean existId = false;
             //System.err.println("Por favor introduza um numero inteiro para identificar o seu dispositivo");
             //dev_id = sc.nextLine();
             out.writeObject(dev_id);//Envia dev_id
@@ -176,153 +176,135 @@ public class IoTDevice {
             //out.writeObject(dev_id);// Escreve dev_id
             
             correctDev_id = (Boolean) in.readObject();// Lê se a dev_id já existe ou não
-            while (!correctDev_id) {
-                System.err.println("NOK-DEVID # Identificador já em uso");
-                System.err.println("Por favor introduza um numero inteiro diferente para identificar o seu dispositivo");
-                dev_id = sc.nextLine();
+            if (!correctDev_id) {
+                System.err.println("NOK-DEVID # Identificador já em uso\n");
+                System.exit(-1);
+            }
+            else {
+                System.err.println("OK-DEVID # Identificador aceite\n");
+                long nonce2 = (long)in.readObject();
+                atestar(nonce2, out);
+            }
 
-                out.writeObject(dev_id);// Escreve dev_id
-            
-                correctDev_id = (Boolean) in.readObject();// Lê se a dev_id já existe ou não
+            boolean validHash = (boolean) in.readObject();
+
+            if (!validHash) {
+                System.out.println("NOK-TESTED\n");
+                System.exit(-1);
             }
-            if (correctDev_id) {
-                System.err.println("OK-DEVID # Identificador aceite");
-            }
+            System.out.println("OK-TESTED\n");
+
 /*************************************************************************************************************************************/
 
-            String ficheiro_class = "IoTDevice.class";
-            String nomeFicheiro = "IoTDevice";
-            Boolean testado = false;
+            Scanner sc = new Scanner(System.in);
             String comando_completo = null;
-
-            File IoTDevice = new File(ficheiro_class);
-
-            String tamanhoFicheiro = Long.toString(IoTDevice.length());
-
-            out.writeObject(tamanhoFicheiro);//Escreve o tamanho do ficheiro
-            out.writeObject(nomeFicheiro);//Escreve o tamanho do ficheiro
-
-            testado = (Boolean) in.readObject();
-
-            if (testado) {
-                System.err.println("OK-TESTED\n");
+            
+            while (true) {
+                System.err.println("Comandos disponiveis");
+                System.err.println("- CREATE <dm> # Criar domínio - utilizador é Owner");
+                System.err.println("- ADD <user1> <dm> # Adicionar utilizador <user1> ao domínio <dm>");
+                System.err.println("- RD <dm> # Registar o Dispositivo atual no domínio <dm>");
+                System.err.println("- ET <float> # Enviar valor <float> de Temperatura para o servidor.");
+                System.err.println("- EI <filename.jpg> # Enviar Imagem <filename.jpg> para o servidor.");
+                System.err.println("- RT <dm> # Receber as últimas medições de Temperatura de cada dispositivo do domínio <dm>, desde que o utilizador tenha permissões.");
+                System.err.println("- RI <user-id>:<dev_id> # Receber o ficheiro Imagem do dispositivo <user-id>:<dev_id> do servidor, desde que o utilizador tenha permissões.");
                 
-                while (true) {
-                    System.err.println("Comandos disponiveis");
-                    System.err.println("- CREATE <dm> # Criar domínio - utilizador é Owner");
-                    System.err.println("- ADD <user1> <dm> # Adicionar utilizador <user1> ao domínio <dm>");
-                    System.err.println("- RD <dm> # Registar o Dispositivo atual no domínio <dm>");
-                    System.err.println("- ET <float> # Enviar valor <float> de Temperatura para o servidor.");
-                    System.err.println("- EI <filename.jpg> # Enviar Imagem <filename.jpg> para o servidor.");
-                    System.err.println("- RT <dm> # Receber as últimas medições de Temperatura de cada dispositivo do domínio <dm>, desde que o utilizador tenha permissões.");
-                    System.err.println("- RI <user-id>:<dev_id> # Receber o ficheiro Imagem do dispositivo <user-id>:<dev_id> do servidor, desde que o utilizador tenha permissões.");
-    
-                    comando_completo = sc.nextLine();
-                    String comando = comando_completo.substring(0, comando_completo.indexOf(" ")).toLowerCase();
-                    String  parametros = comando_completo.substring(comando_completo.indexOf(" ")+1, comando_completo.length());
-                    if (comando.equals("et")) {
-                        try {
-                            @SuppressWarnings("unused")
-                            Float parametro = Float.parseFloat(parametros);
-
-                            out.writeObject(comando);//Escreve o comando
-                            out.writeObject(parametros);//Escreve os parametros
-                            System.err.println(in.readObject());// Lê os OK's e o NOK's
-
-                        } catch (NumberFormatException e) {
-                            System.err.println("NOK");
-                        }
-                    }
-                    else if (comando.equals("rt")) {
-
+                while (!sc.hasNextLine()) {
+                    // Espera até que uma nova linha esteja disponível
+                }
+                comando_completo = sc.nextLine();
+                String comando = comando_completo.substring(0, comando_completo.indexOf(" ")).toLowerCase();
+                String  parametros = comando_completo.substring(comando_completo.indexOf(" ")+1, comando_completo.length());
+                if (comando.equals("et")) {
+                    try {
+                        @SuppressWarnings("unused")
+                        Float parametro = Float.parseFloat(parametros);
+                    
                         out.writeObject(comando);//Escreve o comando
                         out.writeObject(parametros);//Escreve os parametros
-
-                        Boolean validate = (Boolean) in.readObject();
-                        if (validate) {
-                            int tempSize = in.readInt();
-                            
-                            byte[] streamImagem = in.readNBytes(tempSize*4);
-                            SecretKey domainKey = (SecretKey) in.readObject(); //////////// FALTA DO LADO DO SERVER ////////////
-                            
-                            File temps = new File("Client/temps.txt");
-                            OutputStream os = new FileOutputStream(temps);
-                            os.write(streamImagem);
-                            os.close();
-                            System.err.println((String) in.readObject() + "," + temps.length() + " (long), seguido de " + temps.length() + " bytes de dados");// Lê os OK's e o NOK's
-                        }
-                        else {
-                            System.err.println((String) in.readObject());// Lê os OK's e o NOK's
-                        }
-                        
+                        System.err.println(in.readObject());// Lê os OK's e o NOK's
+                    
+                    } catch (NumberFormatException e) {
+                        System.err.println("NOK");
                     }
-                    else if (comando.equals("ei")) {
+                }
+                else if (comando.equals("rt")) {
+                
+                    out.writeObject(comando);//Escreve o comando
+                    out.writeObject(parametros);//Escreve os parametros
+                
+                    Boolean validate = (Boolean) in.readObject();
+                    if (validate) {
+                        int tempSize = in.readInt();
                         
-                        File image = new File("Client/" + parametros);
-                        if (!image.exists()) {
-                            System.err.println("NOK");
-                        }
-                        else {
-                            out.writeObject(comando);//Escreve o comando
-                            out.writeObject(parametros);//Escreve os parametros
-
-                            BufferedImage imagem = ImageIO.read(image);
-                            ImageIO.write(imagem, "jpg", out);
-                            out.writeObject("");
-
-                            System.err.println((String) in.readObject());// Lê os OK's e o NOK's
-                        }
-                    }
-                    else if (comando.equals("ri")) {
-                        out.writeObject(comando);//Escreve o comando
-                        out.writeObject(parametros);//Escreve os parametros
-                        
-                        Long imageSize = in.readLong();//tamanho da imagem
-                        System.err.println((String) in.readObject() + "," + imageSize + " (long), seguido de " + imageSize + " bytes de dados");// Lê os OK's e o NOK's
-                        
-                        String imageName = (String) in.readObject();//nome da imagem
-
-                        BufferedImage imagem = ImageIO.read(in);
+                        byte[] streamImagem = in.readNBytes(tempSize*4);
                         SecretKey domainKey = (SecretKey) in.readObject(); //////////// FALTA DO LADO DO SERVER ////////////
-                        File image = new File("Client/" + imageName);
-                        ImageIO.write(imagem, "jpg", image);
-                        System.err.print(in.readObject()); //força a leitura da imagem a terminar
-                        //OutputStream os = new FileOutputStream(image);
-                        //byte[] imageData = new byte[1024*4];
-                        //int bytesRead;
-                        //while ((bytesRead = in.read(imageData)) != -1) {
-                        //    os.write(imageData, 0, bytesRead);
-                        //}
-                        //os.close();
-
+                        
+                        File temps = new File("Client/temps.txt");
+                        OutputStream os = new FileOutputStream(temps);
+                        os.write(streamImagem);
+                        os.close();
+                        System.err.println((String) in.readObject() + "," + temps.length() + " (long), seguido de " + temps.length() + " bytes de dados");// Lê os OK's e o NOK's
                     }
                     else {
-                        if (comando.toLowerCase().equals("create") && parametros.equals(null)) {
-                            System.err.println("Por favor inserir o comando corretamente");
-                        }
-                        else {
+                        System.err.println((String) in.readObject());// Lê os OK's e o NOK's
+                    }
+                    
+                }
+                else if (comando.equals("ei")) {
+                    
+                    File image = new File("Client/" + parametros);
+                    if (!image.exists()) {
+                        System.err.println("NOK");
+                    }
+                    else {
                         out.writeObject(comando);//Escreve o comando
                         out.writeObject(parametros);//Escreve os parametros
+                    
+                        BufferedImage imagem = ImageIO.read(image);
+                        ImageIO.write(imagem, "jpg", out);
+                        out.writeObject("");
+                    
                         System.err.println((String) in.readObject());// Lê os OK's e o NOK's
-                        }
+                    }
+                }
+                else if (comando.equals("ri")) {
+                    out.writeObject(comando);//Escreve o comando
+                    out.writeObject(parametros);//Escreve os parametros
+                    
+                    Long imageSize = in.readLong();//tamanho da imagem
+                    System.err.println((String) in.readObject() + "," + imageSize + " (long), seguido de " + imageSize + " bytes de dados");// Lê os OK's e o NOK's
+                    
+                    String imageName = (String) in.readObject();//nome da imagem
+                
+                    BufferedImage imagem = ImageIO.read(in);
+                    SecretKey domainKey = (SecretKey) in.readObject(); //////////// FALTA DO LADO DO SERVER ////////////
+                    File image = new File("Client/" + imageName);
+                    ImageIO.write(imagem, "jpg", image);
+                    System.err.print(in.readObject()); //força a leitura da imagem a terminar
+                    //OutputStream os = new FileOutputStream(image);
+                    //byte[] imageData = new byte[1024*4];
+                    //int bytesRead;
+                    //while ((bytesRead = in.read(imageData)) != -1) {
+                    //    os.write(imageData, 0, bytesRead);
+                    //}
+                    //os.close();
+                    
+                }
+                else {
+                    if (comando.toLowerCase().equals("create") && parametros.equals(null)) {
+                        System.err.println("Por favor inserir o comando corretamente");
+                    }
+                    else {
+                    out.writeObject(comando);//Escreve o comando
+                    out.writeObject(parametros);//Escreve os parametros
+                    System.err.println((String) in.readObject());// Lê os OK's e o NOK's
                     }
                 }
             }
-            else {
-                System.err.println("NOK-TESTED");
-            }
                 
 
 /*************************************************************************************************************************************/
-
-
-
-/*************************************************************************************************************************************/
-            out.close();
-            in.close();
-            sc.close();
-
-            cSoc.close();
 
         } catch (IOException | ClassNotFoundException | KeyStoreException | NoSuchAlgorithmException | UnrecoverableKeyException | CertificateException | KeyManagementException | InvalidKeyException | SignatureException e) {
             e.printStackTrace();
@@ -545,7 +527,6 @@ public class IoTDevice {
         s.update(buf);
         out.writeObject(nonce);
         out.writeObject(s.sign());
-        //out.writeObject(cert);
         String filePath = "Client/stores/" + user_id + "Cer.cer";
         File file = new File(filePath);
         out.writeObject(file.length());
@@ -608,6 +589,34 @@ public class IoTDevice {
         inputStream.close();
         
         return certificate;
+    }
+
+    public static void atestar(long nonce, ObjectOutputStream out) throws IOException, NoSuchAlgorithmException {
+        byte[] nonceBytes = longToBytes(nonce);
+        File exe = new File("Client/IoTDevice.class");
+        byte[] exeBytes = Files.readAllBytes(exe.toPath());
+
+        ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+        outputStream.write(nonceBytes);
+        outputStream.write(exeBytes);
+        byte[] concatenatedBytes = outputStream.toByteArray();
+        outputStream.close();
+
+        byte[] calculatedHash = calculateHash(concatenatedBytes);
+        out.writeObject(calculatedHash);
+    }
+
+    public static byte[] calculateHash(byte[] concatenatedBytes) throws NoSuchAlgorithmException, IOException {
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        byte[] hashBytes = digest.digest(concatenatedBytes);
+        //FileInputStream fis = new FileInputStream(file);
+        //byte[] buffer = new byte[8192];
+        //int read;
+        //while ((read = fis.read(buffer)) != -1) {
+        //    digest.update(buffer, 0, read);
+        //}
+        //fis.close();
+        return hashBytes;
     }
 
 }

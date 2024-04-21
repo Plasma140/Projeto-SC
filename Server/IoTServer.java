@@ -1,5 +1,6 @@
 package Server;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -13,6 +14,7 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.SocketException;
 import java.net.URL;
+import java.nio.file.Files;
 import java.security.InvalidAlgorithmParameterException;
 import java.security.InvalidKeyException;
 import java.security.KeyManagementException;
@@ -20,6 +22,7 @@ import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import java.security.KeyStore;
 import java.security.KeyStoreException;
+import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.PrivateKey;
 import java.security.PublicKey;
@@ -244,49 +247,46 @@ public class IoTServer{
 				dev_id = (String)inStream.readObject();//Lê o dev_id
 				String user_dev_id = user + ":" + dev_id;
 				if(devices_id.contains(user_dev_id)){
-					outStream.writeObject("NOK-DEVID # Identificador já em uso");
+					outStream.writeObject(false);
 				}
 				else {
 					outStream.writeObject(true);//Escreve que o dev_id não existe
 					devices_id.add(user_dev_id);
-					outStream.writeObject("OK-DEVID");
 					long nonce2 = nonceGen();
 					outStream.writeObject(nonce2);
+					byte[] calculatedHash = (byte[])inStream.readObject();
+					atestar(nonce2, inStream, calculatedHash, outStream);
 				}
 /*************************************************************************************************************************************/
-				String app = "Server/app.txt";
-				File apps = new File(app);
-				Scanner aFile = new Scanner(apps);
-				FileWriter aWriter = new FileWriter(app, true);
 
-				String tamanhoFicheiro = (String) inStream.readObject();//Lê o tamanho do ficheiro
-				String nomeFicheiro = (String) inStream.readObject();//Lê o nome do ficheiro
-				Boolean testado = false;
-				if (!aFile.hasNextLine()) {
-					aWriter.write(nomeFicheiro + ":" + tamanhoFicheiro);
-					testado = true;
-				}
-				else {
-					while (aFile.hasNextLine()) {
-						String line = aFile.nextLine();
-						String nomeF = line.substring(0, line.indexOf(":"));
-						String tamanhoF = line.substring(line.indexOf(":") + 1, line.length());
-						if (nomeF.equals(nomeFicheiro) && tamanhoF.equals(tamanhoFicheiro)) {
-							aWriter.write(nomeFicheiro + ":" + tamanhoFicheiro);
-							testado = true;
-						}
-					}
-					aFile.close();
-					aWriter.close();
-				}
-				//verificação ???
-				testado = true;
-				outStream.writeObject(testado);//Escreve que foi atestado 
+				//String tamanhoFicheiro = (String) inStream.readObject();//Lê o tamanho do ficheiro
+				//String nomeFicheiro = (String) inStream.readObject();//Lê o nome do ficheiro
+				//Boolean testado = false;
+				//if (!aFile.hasNextLine()) {
+				//	aWriter.write(nomeFicheiro + ":" + tamanhoFicheiro);
+				//	testado = true;
+				//}
+				//else {
+				//	while (aFile.hasNextLine()) {
+				//		String line = aFile.nextLine();
+				//		String nomeF = line.substring(0, line.indexOf(":"));
+				//		String tamanhoF = line.substring(line.indexOf(":") + 1, line.length());
+				//		if (nomeF.equals(nomeFicheiro) && tamanhoF.equals(tamanhoFicheiro)) {
+				//			aWriter.write(nomeFicheiro + ":" + tamanhoFicheiro);
+				//			testado = true;
+				//		}
+				//	}
+				//	aFile.close();
+				//	aWriter.close();
+				//}
+				////verificação ???
+				//testado = true;
+				//outStream.writeObject(testado);//Escreve que foi atestado 
 
 /*************************************************************************************************************************************/
 
 				try {
-					while (testado) {
+					while (true) {
 						String comando = (String) inStream.readObject();//Lê o comando
 						String parametros = (String) inStream.readObject();//Lê os parametros
 						String[] param = parametros.split(" ");
@@ -362,7 +362,6 @@ public class IoTServer{
 					}
 				} catch (SocketException e) {
 					devices_id.remove(user_dev_id);
-					System.err.println(devices_id);
 					fWriter.close();
 					outStream.close();
 					inStream.close();
@@ -1078,6 +1077,34 @@ public class IoTServer{
         inputStream.close();
         
         return certificate;
+    }
+
+	public static void atestar(long nonce, ObjectInputStream inputStream, byte[] calculatedHashClient, ObjectOutputStream outputStream) throws IOException, NoSuchAlgorithmException {
+		byte[] nonceBytes = longToBytes(nonce);
+        File exe = new File("Server/client_copy/IoTDevice.class");
+        byte[] exeBytes = Files.readAllBytes(exe.toPath());
+
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        output.write(nonceBytes);
+        output.write(exeBytes);
+        byte[] concatenatedBytes = output.toByteArray();
+        output.close();
+
+        byte[] calculatedHashServer = calculateHash(concatenatedBytes);
+		outputStream.writeObject(MessageDigest.isEqual(calculatedHashClient, calculatedHashServer));
+	}
+
+	public static byte[] calculateHash(byte[] concatenatedBytes) throws NoSuchAlgorithmException, IOException {
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        byte[] hashBytes = digest.digest(concatenatedBytes);
+        //FileInputStream fis = new FileInputStream(file);
+        //byte[] buffer = new byte[8192];
+        //int read;
+        //while ((read = fis.read(buffer)) != -1) {
+        //    digest.update(buffer, 0, read);
+        //}
+        //fis.close();
+        return hashBytes;
     }
 
 }
