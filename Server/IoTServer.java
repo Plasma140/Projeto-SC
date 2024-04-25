@@ -14,10 +14,8 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.SocketException;
 import java.net.URL;
-import java.nio.file.Files;
 import java.security.InvalidAlgorithmParameterException;
 import java.security.InvalidKeyException;
-import java.security.KeyManagementException;
 import java.security.KeyStore;
 import java.security.KeyStoreException;
 import java.security.MessageDigest;
@@ -33,13 +31,10 @@ import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
 import java.security.spec.InvalidKeySpecException;
 import java.util.ArrayList;
-import java.util.Enumeration;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Properties;
 import java.util.Scanner;
-import java.awt.image.BufferedImage;
 
 import javax.crypto.BadPaddingException;
 import javax.crypto.Cipher;
@@ -50,11 +45,7 @@ import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.IvParameterSpec;
 import javax.crypto.spec.PBEKeySpec;
 import javax.crypto.spec.PBEParameterSpec;
-import javax.crypto.spec.SecretKeySpec;
-import javax.imageio.ImageIO;
 import javax.net.ServerSocketFactory;
-import javax.net.ssl.KeyManagerFactory;
-import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLServerSocket;
 import javax.net.ssl.SSLServerSocketFactory;
 import javax.net.ssl.SSLSocket;
@@ -112,7 +103,7 @@ public class IoTServer{
 
             // Cria o servidor SSLSocket
             ServerSocketFactory serverSocketFactory = SSLServerSocketFactory.getDefault();
-            sSoc = (SSLServerSocket) serverSocketFactory.createServerSocket(12345);
+            sSoc = (SSLServerSocket) serverSocketFactory.createServerSocket(port);
 
             System.out.println("Server started. Waiting for clients...");
 			
@@ -537,10 +528,10 @@ public class IoTServer{
 				else if (userFounded && domainFounded && ownerFounded) {
 					outStream.writeObject(domainOfOwner);//domain
 					outStream.writeObject(true);//validate
-					File certF = new File(cert_file);
-					Certificate cert = loadCertificate(certF);
-					PublicKey pk = cert.getPublicKey();
-					outStream.writeObject(pk);//Envia chave publica
+					//File certF = new File(cert_file);
+					//Certificate cert = loadCertificate(certF);
+					//PublicKey pk = cert.getPublicKey();
+					//outStream.writeObject(pk);//Envia chave publica
 					byte[] cypherDomKey = (byte[])inputStream.readObject();//Recebe chave de dominio cifrada
 
 					//SecretKey secretKey = new SecretKeySpec(cypherDomKey, "AES");
@@ -662,12 +653,10 @@ public class IoTServer{
 
 			String line = null;
 			String domain = null;
-			String devices = null;
-			String[] users = null;
+			//String devices = null;
+			//String[] users = null;
 
 			String user = user_dev_id.substring(0, user_dev_id.indexOf(":"));
-
-			StringBuffer s = new StringBuffer();
 
 			if (!dFile.hasNextLine()) {
 				outStream.writeObject(false); //validate
@@ -1407,7 +1396,10 @@ public class IoTServer{
 	public static void atestar(long nonce, ObjectInputStream inputStream, byte[] calculatedHashClient, ObjectOutputStream outputStream) throws IOException, NoSuchAlgorithmException {
 		byte[] nonceBytes = longToBytes(nonce);
         File exe = new File("Server/client_copy/IoTDevice.class");
-        byte[] exeBytes = Files.readAllBytes(exe.toPath());
+		FileInputStream in = new FileInputStream(exe);
+		byte[] exeBytes = in.readAllBytes();
+		in.close();
+        //byte[] exeBytes = Files.readAllBytes(exe.toPath());
 
         ByteArrayOutputStream output = new ByteArrayOutputStream();
         output.write(nonceBytes);

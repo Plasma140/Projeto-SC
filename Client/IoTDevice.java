@@ -14,14 +14,8 @@ import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.io.OutputStream;
 import java.net.Socket;
-import java.nio.file.Files;
 import java.security.InvalidKeyException;
-import java.security.KeyManagementException;
-import java.security.KeyPair;
-import java.security.KeyPairGenerator;
 import java.security.KeyStore;
-import java.security.KeyStore.LoadStoreParameter;
-import java.security.KeyStore.SecretKeyEntry;
 import java.security.KeyStoreException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -37,7 +31,6 @@ import java.security.cert.CertificateFactory;
 import java.security.spec.InvalidKeySpecException;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Properties;
 import java.util.Scanner;
 
 import javax.crypto.BadPaddingException;
@@ -50,11 +43,8 @@ import javax.crypto.spec.PBEKeySpec;
 import javax.crypto.spec.SecretKeySpec;
 import javax.imageio.ImageIO;
 import javax.net.SocketFactory;
-import javax.net.ssl.KeyManagerFactory;
-import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLSocket;
 import javax.net.ssl.SSLSocketFactory;
-import javax.net.ssl.TrustManagerFactory;
 
 public class IoTDevice {
 
@@ -89,8 +79,6 @@ public class IoTDevice {
             KeyStore keyStore = KeyStore.getInstance("JCEKS");
             kfile = new FileInputStream(keyStorePath);
             keyStore.load(kfile, null);
-
-            Properties properties = new Properties();
 
             System.setProperty("javax.net.ssl.keyStoreType", "JCEKS");
             System.setProperty("javax.net.ssl.keyStore", keyStorePath);
@@ -175,7 +163,7 @@ public class IoTDevice {
             //    }
             //}
 
-            c2fa(out, in);
+            c2fa(user_id,out, in);
 
 /*************************************************************************************************************************************/
             Boolean correctDev_id = false;
@@ -231,9 +219,11 @@ public class IoTDevice {
                 comando_completo = sc.nextLine();
                 String comando = comando_completo.substring(0, comando_completo.indexOf(" ")).toLowerCase();
                 String  parametros = comando_completo.substring(comando_completo.indexOf(" ")+1, comando_completo.length());
-                String domain_param = parametros.substring(parametros.indexOf(" ")+1);
+                String userToAdd = null;
                 if (comando.equals("add")) {
                     passDomainKey = parametros.substring(parametros.lastIndexOf(" ")+1);
+                    userToAdd = parametros.substring(parametros.indexOf(" ")+1);
+
                     out.writeObject(comando);//Escreve o comando
                     out.writeObject(parametros);//Escreve os parametros
 
@@ -284,8 +274,8 @@ public class IoTDevice {
 
                     boolean validate = (boolean)in.readObject();//validate
                     if (validate) {
-                        PublicKey publicKey = (PublicKey)in.readObject();//Recebe chave publica
-
+                        //PublicKey publicKey = (PublicKey)in.readObject();//Recebe chave publica
+                        PublicKey publicKey = trustStore.getCertificate(userToAdd).getPublicKey();
                         byte[] cypherDomKey = addUserDomainKey((SecretKey) domainKey, publicKey);
                         out.writeObject(cypherDomKey);//Envia chave de dominio cifrada
                     }
@@ -339,7 +329,7 @@ public class IoTDevice {
                                     FileOutputStream fos = new FileOutputStream(f);
                                     fos.write(domainKey);
                                     fos.close();
-                                    System.out.println("wwwwwwwwww");
+                                    
                                 }
                             }
 
@@ -406,7 +396,7 @@ public class IoTDevice {
                         }
 
 
-                        File temps = new File("Client/"+user_id+"/temps.txt");
+                        File temps = new File("Client/stores/"+user_id+"/temps.txt");
                         if (temps.exists()) {
                             temps.delete();
                         }
@@ -794,11 +784,11 @@ public class IoTDevice {
         return byteArray;
     }
 
-    public static void c2fa(ObjectOutputStream out, ObjectInputStream in) throws IOException, ClassNotFoundException {
+    public static void c2fa(String user_id, ObjectOutputStream out, ObjectInputStream in) throws IOException, ClassNotFoundException {
         Scanner scanner = new Scanner(System.in);
-        System.out.println("Por favor introduza o seu email para enviar o codigo de autenticacao");
-        String email = scanner.nextLine();
-        out.writeObject(email);//email
+        //System.out.println("Por favor introduza o seu email para enviar o codigo de autenticacao");
+        //String email = scanner.nextLine();
+        out.writeObject(user_id);//email
         System.err.println("Introduza o codigo enviado pelo servidor:");
         int codigo = scanner.nextInt();
         out.writeObject(codigo);//codigo
@@ -831,7 +821,10 @@ public class IoTDevice {
     public static void atestar(long nonce, ObjectOutputStream out) throws IOException, NoSuchAlgorithmException {
         byte[] nonceBytes = longToBytes(nonce);
         File exe = new File("Client/IoTDevice.class");
-        byte[] exeBytes = Files.readAllBytes(exe.toPath());
+        FileInputStream in = new FileInputStream(exe);
+		byte[] exeBytes = in.readAllBytes();
+		in.close();
+        //byte[] exeBytes = Files.readAllBytes(exe.toPath());
 
         ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
         outputStream.write(nonceBytes);
