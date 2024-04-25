@@ -222,7 +222,7 @@ public class IoTDevice {
                 String userToAdd = null;
                 if (comando.equals("add")) {
                     passDomainKey = parametros.substring(parametros.lastIndexOf(" ")+1);
-                    userToAdd = parametros.substring(parametros.indexOf(" ")+1);
+                    userToAdd = parametros.substring(parametros.indexOf(" ")+3);
 
                     out.writeObject(comando);//Escreve o comando
                     out.writeObject(parametros);//Escreve os parametros
@@ -275,6 +275,7 @@ public class IoTDevice {
                     boolean validate = (boolean)in.readObject();//validate
                     if (validate) {
                         //PublicKey publicKey = (PublicKey)in.readObject();//Recebe chave publica
+                        System.out.println(userToAdd);
                         PublicKey publicKey = trustStore.getCertificate(userToAdd).getPublicKey();
                         byte[] cypherDomKey = addUserDomainKey((SecretKey) domainKey, publicKey);
                         out.writeObject(cypherDomKey);//Envia chave de dominio cifrada
