@@ -461,6 +461,7 @@ public class IoTServer{
 			String dUsers = null;
 			String devices = null;
 			String[] passw = parametros.split("\\s+");
+			String domainOfOwner = null;
 
 			String user_param = parametros.substring(0, parametros.indexOf(" "));
 			String domain_param = parametros.substring(parametros.indexOf(" ")+1, parametros.indexOf(" ")+2);
@@ -511,6 +512,7 @@ public class IoTServer{
 						domainFounded = true;
 						if (user.equals(ownerDomain)) {
 							ownerFounded = true;
+							domainOfOwner = domain;
 							if(domain_pass.equals(null)) {// tem de ser trocado para como se ver chaves de dominio cifradas com chave de utilizadores 
 								chave_dom = true;
 								break;
@@ -533,6 +535,7 @@ public class IoTServer{
 					return;
 				}
 				else if (userFounded && domainFounded && ownerFounded) {
+					outStream.writeObject(domainOfOwner);//domain
 					outStream.writeObject(true);//validate
 					File certF = new File(cert_file);
 					Certificate cert = loadCertificate(certF);
@@ -542,7 +545,7 @@ public class IoTServer{
 
 					//SecretKey secretKey = new SecretKeySpec(cypherDomKey, "AES");
 					//keyStore.setKeyEntry(domain_param + user_param, (SecretKey)secretKey, user_param.toCharArray(), null);
-					FileOutputStream o = new FileOutputStream("Server/stores/"+domain_param + user_param+".txt");
+					FileOutputStream o = new FileOutputStream("Server/stores/dom_"+domain_param + user_param+"_Key.txt");
 					o.write(cypherDomKey);
 					o.close();
 					//keyStore.store(o, keyStorePassword.toCharArray());
@@ -713,11 +716,22 @@ public class IoTServer{
 
 			int domainWithoutKey = (int)inStream.readObject();//numero de dominios a que pertence mas nao tem a chave
 			for (int i = 0; i < domainWithoutKey; i++) {
+				System.out.println("numero de dominios a que pertence mas nao tem a chave");
 				String domainReceived = (String)inStream.readObject();//dominio que ainda nao possui a chave
-				if (keyStore.containsAlias(domainReceived+user)) {
-					SecretKey encyptedKey = (SecretKey) keyStore.getKey(domainReceived+user, user.toCharArray());
+				System.out.println("dominio que ainda nao possui a chave");
+				//if (keyStore.containsAlias(domainReceived+user)) { VERIFICAR SE É OWNER
+				String domrec = "Server/stores/dom_"+domainReceived+user+"_Key.txt";
+				File f = new File(domrec);
+				if (!f.exists()) {
+					System.out.println("wwwwwwwwwwwwwwwwwwwwww");
+					FileInputStream fis = new FileInputStream(f);
+					byte[] encyptedKey = fis.readAllBytes();
+					fis.read(encyptedKey);
+					fis.close();
+					//SecretKey encyptedKey = (SecretKey) keyStore.getKey(domainReceived+user, user.toCharArray());
 					outStream.writeObject(encyptedKey);//chave cifrada
 				}
+				//}
 			}
 
 			String user_param = user_dev_id.substring(0, user_dev_id.indexOf(":"));
@@ -772,10 +786,18 @@ public class IoTServer{
 			int domainWithoutKey = (int)inStream.readObject();//numero de dominios a que pertence mas nao tem a chave
 			for (int i = 0; i < domainWithoutKey; i++) {
 				String domainReceived = (String)inStream.readObject();//dominio que ainda nao possui a chave
-				if (keyStore.containsAlias(domainReceived+user)) {
-					SecretKey encyptedKey = (SecretKey) keyStore.getKey(domainReceived+user, user.toCharArray());
+				//if (keyStore.containsAlias(domainReceived+user)) {
+				String domrec = "Server/stores/dom_"+domainReceived+user+"_Key.txt";
+				File f = new File(domrec);
+				if (!f.exists()) {
+					FileInputStream fis = new FileInputStream("Server/stores/dom_"+domainReceived+user+"_Key.txt");
+					byte[] encyptedKey = fis.readAllBytes();
+					fis.read(encyptedKey);
+					fis.close();
+					//SecretKey encyptedKey = (SecretKey) keyStore.getKey(domainReceived+user, user.toCharArray());
 					outStream.writeObject(encyptedKey);//chave cifrada
 				}
+				//}
 			}
 
 			String user_param = user_dev_id.substring(0, user_dev_id.indexOf(":"));
@@ -883,23 +905,24 @@ public class IoTServer{
 					File dir = new File("Server/files");
 					String[] flist = dir.list();
 					if (flist == null) { 
-						System.out.println("Empty directory.");
+						System.out.println("Empty files directory.");
 					}
 					else {
 						for (int i = 0; i < flist.length; i++) { 
-							String filename = flist[i]; 
-							if (filename.equals(domain)) { //Verifica se a pasta do dominio extiste
+							String filename = "Server/files/"+flist[i];
+							if (filename.equals("Server/files/"+domain)) { //Verifica se a pasta do dominio extiste
 								System.out.println(filename + " found");
 								File domainDir = new File(filename);
 								String[] fflist = domainDir.list();
 								if (fflist == null) {
-									System.out.println("Empty directory.");
+									System.out.println("Empty domain directory.");
 									break;
 								}
 								else {
 									for (int j = 0; j < fflist.length; j++) {
-										String userFile = fflist[j];
+										String userFile = "Server/files/"+flist[i]+"/"+fflist[j];
 										File temps = new File(userFile + "/temps.txt");
+										System.out.println(userFile + "/temps.txt");
 										if (temps.exists()) {
 											tempFiles.add(temps);
 										}
@@ -914,12 +937,28 @@ public class IoTServer{
 					}
 					else {
 						outStream.writeObject(true); //validate
-						String domainReceived = (String)inStream.readObject();//dominio que ainda nao possui a chave
-						if (keyStore.containsAlias(domainReceived+user)) {
-							SecretKey encyptedKey = (SecretKey) keyStore.getKey(domainReceived+user, user.toCharArray());
-							outStream.writeObject(encyptedKey);//chave cifrada
+						boolean exist = (boolean)inStream.readObject();
+						if (exist) {
+							
+							System.out.println("antes");
+							String domainReceived = (String)inStream.readObject();//dominio que ainda nao possui a chave
+							System.out.println("depois");
+							//if (keyStore.containsAlias(domainReceived+user)) {
+								String domrec = "Server/stores/dom_"+domainReceived+user+"_Key.txt";
+								File f = new File(domrec);
+								if (!f.exists()) {
+									FileInputStream fis = new FileInputStream("Server/stores/dom_"+domainReceived+user+"_Key.txt");
+									byte[] encyptedKey = fis.readAllBytes();
+									fis.read(encyptedKey);
+									fis.close();
+									//SecretKey encyptedKey = (SecretKey) keyStore.getKey(domainReceived+user, user.toCharArray());
+									outStream.writeObject(encyptedKey);//chave cifrada
+									//}
+								}
 						}
+
 						outStream.writeObject(tempFiles.size());//numero de ficheiros de temperaturas
+						System.out.println(tempFiles.size());
 
 						for (File tempFile : tempFiles) {
 							outStream.writeInt((int)tempFile.length());//tamanho do ficheiro temp
@@ -936,7 +975,7 @@ public class IoTServer{
 
 							outStream.writeObject("");//Forçar leitura de bytes a acabar
 						}
-						outStream.writeObject((SecretKey)keyStore.getKey(domain+user, user.toCharArray()));
+						//outStream.writeObject((SecretKey)keyStore.getKey(domain+user, user.toCharArray()));
 						outStream.writeObject("OK");
 					}
 				}
@@ -1028,8 +1067,8 @@ public class IoTServer{
 				}
 				else {
 					for (int i = 0; i < flist.length; i++) { 
-						String filename = flist[i]; 
-						if (filename.equals(domain)) { //Verifica se a pasta do dominio extiste
+						String filename = "Server/files/"+flist[i];
+						if (filename.equals("Server/files/"+domainOfUserId)) { //Verifica se a pasta do dominio extiste
 							System.out.println(filename + " found");
 							File domainDir = new File(filename);
 							String[] fflist = domainDir.list();
@@ -1039,7 +1078,7 @@ public class IoTServer{
 							}
 							else {
 								for (int j = 0; j < fflist.length; j++) {
-									String userFile = fflist[j];
+									String userFile = "Server/files/"+flist[i]+"/"+fflist[j];
 									File userDir = new File(userFile);
 									String[] ffflist = userDir.list();
 									if (ffflist == null) {
@@ -1048,7 +1087,8 @@ public class IoTServer{
 									}
 									else {
 										for (int k = 0; k < ffflist.length; k++) {
-											String imageF = ffflist[k];
+											String imageF = "Server/files/"+flist[i]+"/"+fflist[j]+"/"+ffflist[k];
+											System.out.println("Server/files/"+flist[i]+"/"+fflist[j]+"/"+ffflist[k]);
 											File image = new File(imageF);
 											if (image.exists() && !imageF.equals(userFile + "/temps.txt")) {
 												imageFile = image;
@@ -1070,10 +1110,18 @@ public class IoTServer{
 				outStream.writeObject(domainOfUserId);//Dominio do user_dev_id
 				boolean hasKey = (boolean)inStream.readObject();//tem ou nao tem chave
 				if (!hasKey) {
-					if (keyStore.containsAlias(domainOfUserId+user)) {
-						SecretKey encyptedKey = (SecretKey) keyStore.getKey(domainOfUserId+user, user.toCharArray());
+					//if (keyStore.containsAlias(domainOfUserId+user)) {
+					String domrec = "Server/stores/dom_"+domainOfUserId+user+"_Key.txt";
+					File f = new File(domrec);
+					if (!f.exists()) {
+						FileInputStream fis = new FileInputStream("Server/stores/dom_"+domainOfUserId+user+"_Key.txt");
+						byte[] encyptedKey = fis.readAllBytes();
+						fis.read(encyptedKey);
+						fis.close();
+						//SecretKey encyptedKey = (SecretKey) keyStore.getKey(domainOfUserId+user, user.toCharArray());
 						outStream.writeObject(encyptedKey);//chave cifrada
 					}
+					//}
 				}
 
 				FileInputStream fis = new FileInputStream(imageFile);
@@ -1281,7 +1329,7 @@ public class IoTServer{
 
 		// Read the contents of the file and encrypt them
         FileInputStream fis = new FileInputStream(fileName);
-        byte[] input = new byte[fis.available()];
+        byte[] input = fis.readAllBytes();
 		fis.read(input);
         fis.close();
         byte[] encryptedData = c.doFinal(input);
@@ -1302,7 +1350,7 @@ public class IoTServer{
 
         // Read the encrypted contents of the file and decrypt them
         FileInputStream fis = new FileInputStream(fileName);
-        byte[] input = new byte[fis.available()];
+        byte[] input = fis.readAllBytes();
         fis.read(input);
         fis.close();
         byte[] decryptedData = cipher.doFinal(input);
