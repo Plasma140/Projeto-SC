@@ -31,6 +31,7 @@ import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
 import java.security.spec.InvalidKeySpecException;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -45,6 +46,7 @@ import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.IvParameterSpec;
 import javax.crypto.spec.PBEKeySpec;
 import javax.crypto.spec.PBEParameterSpec;
+import javax.crypto.spec.SecretKeySpec;
 import javax.net.ServerSocketFactory;
 import javax.net.ssl.SSLServerSocket;
 import javax.net.ssl.SSLServerSocketFactory;
@@ -377,13 +379,16 @@ public class IoTServer{
 							}
 
             		    	break;
-						case "mydomain":
+						case "mydomains":
 							if (param.length == 1) {
 								myDomains(parametros, outStream);
 							}
 							else {
 								outStream.writeObject("NOK Por favor inserir os parametros corretamente");
 							}
+							break;
+						default:
+							outStream.writeObject("NOK # Introduzir comando corretamente");
             			}
 					}
 				} catch (SocketException e) {
@@ -526,13 +531,14 @@ public class IoTServer{
 					return;
 				}
 				else if (userFounded && domainFounded && ownerFounded) {
-					outStream.writeObject(domainOfOwner);//domain
 					outStream.writeObject(true);//validate
+					outStream.writeObject(domainOfOwner);//domain
 					//File certF = new File(cert_file);
 					//Certificate cert = loadCertificate(certF);
 					//PublicKey pk = cert.getPublicKey();
 					//outStream.writeObject(pk);//Envia chave publica
 					byte[] cypherDomKey = (byte[])inputStream.readObject();//Recebe chave de dominio cifrada
+					//String se = Base64.getEncoder().encodeToString(cypherDomKey);
 
 					//SecretKey secretKey = new SecretKeySpec(cypherDomKey, "AES");
 					//keyStore.setKeyEntry(domain_param + user_param, (SecretKey)secretKey, user_param.toCharArray(), null);
@@ -705,17 +711,13 @@ public class IoTServer{
 
 			int domainWithoutKey = (int)inStream.readObject();//numero de dominios a que pertence mas nao tem a chave
 			for (int i = 0; i < domainWithoutKey; i++) {
-				System.out.println("numero de dominios a que pertence mas nao tem a chave");
 				String domainReceived = (String)inStream.readObject();//dominio que ainda nao possui a chave
-				System.out.println("dominio que ainda nao possui a chave");
 				//if (keyStore.containsAlias(domainReceived+user)) { VERIFICAR SE É OWNER
 				String domrec = "Server/stores/dom_"+domainReceived+user+"_Key.txt";
 				File f = new File(domrec);
-				if (!f.exists()) {
-					System.out.println("wwwwwwwwwwwwwwwwwwwwww");
+				if (f.exists()) {
 					FileInputStream fis = new FileInputStream(f);
 					byte[] encyptedKey = fis.readAllBytes();
-					fis.read(encyptedKey);
 					fis.close();
 					//SecretKey encyptedKey = (SecretKey) keyStore.getKey(domainReceived+user, user.toCharArray());
 					outStream.writeObject(encyptedKey);//chave cifrada
@@ -778,7 +780,7 @@ public class IoTServer{
 				//if (keyStore.containsAlias(domainReceived+user)) {
 				String domrec = "Server/stores/dom_"+domainReceived+user+"_Key.txt";
 				File f = new File(domrec);
-				if (!f.exists()) {
+				if (f.exists()) {
 					FileInputStream fis = new FileInputStream("Server/stores/dom_"+domainReceived+user+"_Key.txt");
 					byte[] encyptedKey = fis.readAllBytes();
 					fis.read(encyptedKey);
@@ -911,7 +913,6 @@ public class IoTServer{
 									for (int j = 0; j < fflist.length; j++) {
 										String userFile = "Server/files/"+flist[i]+"/"+fflist[j];
 										File temps = new File(userFile + "/temps.txt");
-										System.out.println(userFile + "/temps.txt");
 										if (temps.exists()) {
 											tempFiles.add(temps);
 										}
@@ -929,13 +930,11 @@ public class IoTServer{
 						boolean exist = (boolean)inStream.readObject();
 						if (exist) {
 							
-							System.out.println("antes");
 							String domainReceived = (String)inStream.readObject();//dominio que ainda nao possui a chave
-							System.out.println("depois");
 							//if (keyStore.containsAlias(domainReceived+user)) {
 								String domrec = "Server/stores/dom_"+domainReceived+user+"_Key.txt";
 								File f = new File(domrec);
-								if (!f.exists()) {
+								if (f.exists()) {
 									FileInputStream fis = new FileInputStream("Server/stores/dom_"+domainReceived+user+"_Key.txt");
 									byte[] encyptedKey = fis.readAllBytes();
 									fis.read(encyptedKey);
@@ -947,7 +946,6 @@ public class IoTServer{
 						}
 
 						outStream.writeObject(tempFiles.size());//numero de ficheiros de temperaturas
-						System.out.println(tempFiles.size());
 
 						for (File tempFile : tempFiles) {
 							outStream.writeInt((int)tempFile.length());//tamanho do ficheiro temp
@@ -1077,7 +1075,6 @@ public class IoTServer{
 									else {
 										for (int k = 0; k < ffflist.length; k++) {
 											String imageF = "Server/files/"+flist[i]+"/"+fflist[j]+"/"+ffflist[k];
-											System.out.println("Server/files/"+flist[i]+"/"+fflist[j]+"/"+ffflist[k]);
 											File image = new File(imageF);
 											if (image.exists() && !imageF.equals(userFile + "/temps.txt")) {
 												imageFile = image;
@@ -1291,7 +1288,6 @@ public class IoTServer{
 		int c2FA = sr.nextInt(100000);
 		String email = (String)inStream.readObject();//email
 		URL url = new URL("https://lmpinto.eu.pythonanywhere.com/2FA?e=" + email + "&c=" + c2FA + "&a=" + twoFA_APIKey);
-		System.err.println("ja enviou");
 		HttpURLConnection con = (HttpURLConnection) url.openConnection();
 		con.setRequestMethod("GET");
 		int responseCode = con.getResponseCode();
@@ -1368,7 +1364,6 @@ public class IoTServer{
 				
 				if (user.equals(user_file)) {
 					result = true;
-					System.out.println(user);
 					break;
 				}
 			}

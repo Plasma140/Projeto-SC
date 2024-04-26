@@ -30,6 +30,7 @@ import java.security.cert.CertificateException;
 import java.security.cert.CertificateFactory;
 import java.security.spec.InvalidKeySpecException;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
 import java.util.Scanner;
 
@@ -52,6 +53,7 @@ public class IoTDevice {
     private static String truststoreName;
     private static String passDomainKey;
     private static FileInputStream kfile;
+    private static byte[] salt;
     
     public static void main(String[] args) throws InvalidKeySpecException {  
 
@@ -217,355 +219,366 @@ public class IoTDevice {
                 System.out.println("- MYDOMAINS # Imprime a lista de dominios aos quais o dispositivo pertence");
 
                 comando_completo = sc.nextLine();
-                String comando = comando_completo.substring(0, comando_completo.indexOf(" ")).toLowerCase();
-                String  parametros = comando_completo.substring(comando_completo.indexOf(" ")+1, comando_completo.length());
-                String userToAdd = null;
-                if (comando.equals("add")) {
-                    passDomainKey = parametros.substring(parametros.lastIndexOf(" ")+1);
-                    userToAdd = parametros.substring(0, parametros.indexOf("@"));
-                    System.out.println(passDomainKey);
-                    System.out.println(passDomainKey +"  dsssssssssssssssssss");
-
-                    out.writeObject(comando);//Escreve o comando
-                    out.writeObject(parametros);//Escreve os parametros
-
-                    File saltIte = new File("Client/stores/"+ user_id + "/saltIte"+user_id+".txt");
-                    Scanner scs = new Scanner(saltIte);
-                    int iterations = 500;
-                    byte[] salt = new byte[8];
-                    if (!scs.hasNextLine()) {
-                        SecureRandom rand = new SecureRandom();
-                        rand.nextBytes(salt);
-                        iterations = rand.nextInt(500, 1000);
-                        writeSaltAndIterationsToFile(salt, iterations, user_id);
+                if (comando_completo.toLowerCase().equals("mydomains")) {
+                    out.writeObject(comando_completo);//Escreve o comando
+                    out.writeObject(user_id);//Escreve os parametros
+                    int numOfDomains = (int) in.readObject();//numero de dominios
+                    for (int i = 0; i < numOfDomains; i++) {
+                        System.out.println(in.readObject());//dominio
                     }
-                    else {
-                        String[] satlAndIte = readSaltAndIterationsFromFile(user_id);
-                        salt = satlAndIte[0].getBytes();
-                        iterations = Integer.parseInt(satlAndIte[1]);
-                    }
-
-                    String domain = (String)in.readObject();
-                    //byte[] salt = { (byte) 0xbc, (byte) 0x4d, (byte) 0x2a, (byte) 0x8c, (byte) 0xf4, (byte) 0x90, (byte) 0xa3, (byte) 0xda };
-                    // Generate a SecretKey based on the password
-                    //String s = "Client/stores/"+ user_id + "/"+"DomainKey"+user_id+".txt";
-                    String s = "Client/stores/"+ user_id + "/"+domain+"_Key.txt";
-                    File file = new File(s);
-                    SecretKey domainKey = null;
-                    if (!file.exists()) {
-                        PBEKeySpec keySpec = new PBEKeySpec(passDomainKey.toCharArray(), salt, iterations, 128); // pass, salt, iterations
-                        SecretKeyFactory kf = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256");
-                        SecretKey tmp = kf.generateSecret(keySpec);
-                        domainKey = new SecretKeySpec(tmp.getEncoded(), "AES");
-                        //keyStore.setKeyEntry("DomainKey", key, passDomainKey.toCharArray(), null);
-                        //FileOutputStream fos = new FileOutputStream(keyStorePath);
-                        //keyStore.store(fos, keyStorePassword.toCharArray());
-                        //fos.close();
-                        FileOutputStream fos = new FileOutputStream(file);
-                        fos.write(tmp.getEncoded());
-                        fos.close();
-                        System.out.println("Chave Secreta de Dominio Criada");
-                    }
-                    else {
-                        FileReader reader = new FileReader(file);
-                        BufferedReader bufferedReader = new BufferedReader(reader);
-                        domainKey = new SecretKeySpec(bufferedReader.readLine().getBytes(),"AES");
-                        reader.close();
-                        bufferedReader.close();
-                    }
-
-                    boolean validate = (boolean)in.readObject();//validate
-                    if (validate) {
-                        //PublicKey publicKey = (PublicKey)in.readObject();//Recebe chave publica
-                        System.out.println(userToAdd);
-                        PublicKey publicKey = trustStore.getCertificate(userToAdd).getPublicKey();
-                        byte[] cypherDomKey = addUserDomainKey((SecretKey) domainKey, publicKey);
-                        out.writeObject(cypherDomKey);//Envia chave de dominio cifrada
-                    }
-                    System.err.println(in.readObject());// Lê os OK's e o NOK's
+                    System.out.println(in.readObject());//OK e NOK
                 }
-                else if (comando.equals("et")) {
-                    try {
-                        @SuppressWarnings("unused")
-                        Float parametro = Float.parseFloat(parametros);
-                        out.writeObject(comando);//Escreve o comando
-                        out.writeObject(parametros);//Escreve os parametros
-                        parametros = parametros + "\n";
-                        boolean validate = (boolean)in.readObject(); //validate
+                else {
+                    String comando = comando_completo.substring(0, comando_completo.indexOf(" ")).toLowerCase();
+                    String parametros = comando_completo.substring(comando_completo.indexOf(" ") + 1,
+                            comando_completo.length());
+                    String userToAdd = null;
+                    if (comando.equals("add")) {
+                        passDomainKey = parametros.substring(parametros.lastIndexOf(" ") + 1);
+                        userToAdd = parametros.substring(0, parametros.indexOf("@"));
+
+                        out.writeObject(comando);// Escreve o comando
+                        out.writeObject(parametros);// Escreve os parametros
+
+                        File saltIte = new File("Client/stores/" + user_id + "/saltIte" + user_id + ".txt");
+                        Scanner scs = new Scanner(saltIte);
+                        int iterations = 500;
+                        byte[] salt = new byte[8];
+                        if (!scs.hasNextLine()) {
+                            SecureRandom rand = new SecureRandom();
+                            rand.nextBytes(salt);
+                            iterations = rand.nextInt(500, 1000);
+                            writeSaltAndIterationsToFile(salt, iterations, user_id);
+                        } else {
+                            String[] satlAndIte = readSaltAndIterationsFromFile(user_id);
+                            // salt = satlAndIte[0].getBytes();
+                            iterations = Integer.parseInt(satlAndIte[1]);
+                        }
+
+                        boolean validate = (boolean) in.readObject();// validate
                         if (validate) {
-                            
+                            String domain = (String) in.readObject();
+                            // byte[] salt = { (byte) 0xbc, (byte) 0x4d, (byte) 0x2a, (byte) 0x8c, (byte)
+                            // 0xf4, (byte) 0x90, (byte) 0xa3, (byte) 0xda };
+                            // Generate a SecretKey based on the password
+                            // String s = "Client/stores/"+ user_id + "/"+"DomainKey"+user_id+".txt";
+                            String s = "Client/stores/" + user_id + "/" + domain + "_Key.txt";
+                            File file = new File(s);
+                            SecretKey domainKey = null;
+                            if (!file.exists()) {
+                                PBEKeySpec keySpec = new PBEKeySpec(passDomainKey.toCharArray(), salt, iterations, 128); // pass,
+                                                                                                                         // salt,
+                                                                                                                         // iterations
+                                SecretKeyFactory kf = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256");
+                                SecretKey tmp = kf.generateSecret(keySpec);
+                                domainKey = new SecretKeySpec(tmp.getEncoded(), "AES");
+                                // keyStore.setKeyEntry("DomainKey", key, passDomainKey.toCharArray(), null);
+                                // FileOutputStream fos = new FileOutputStream(keyStorePath);
+                                // keyStore.store(fos, keyStorePassword.toCharArray());
+                                // fos.close();
+                                FileOutputStream fos = new FileOutputStream(file);
+                                fos.write(tmp.getEncoded());
+                                fos.close();
+                                System.out.println("Chave Secreta de Dominio Criada");
+                            } else {
+                                FileReader reader = new FileReader(file);
+                                BufferedReader bufferedReader = new BufferedReader(reader);
+                                domainKey = new SecretKeySpec(bufferedReader.readLine().getBytes(), "AES");
+                                reader.close();
+                                bufferedReader.close();
+                            }
+
+                            // PublicKey publicKey = (PublicKey)in.readObject();//Recebe chave publica
+                            System.out.println(userToAdd);
+                            PublicKey publicKey = trustStore.getCertificate(userToAdd).getPublicKey();
+                            byte[] cypherDomKey = addUserDomainKey((SecretKey) domainKey, publicKey);
+                            SecretKey se = new SecretKeySpec(cypherDomKey, "AES");
+                            out.writeObject(cypherDomKey);// Envia chave de dominio cifrada
+                        }
+                        System.err.println(in.readObject());// Lê os OK's e o NOK's
+                    } else if (comando.equals("et")) {
+                        try {
+                            @SuppressWarnings("unused")
+                            Float parametro = Float.parseFloat(parametros);
+                            out.writeObject(comando);// Escreve o comando
+                            out.writeObject(parametros);// Escreve os parametros
+                            parametros = parametros + "\n";
+                            boolean validate = (boolean) in.readObject(); // validate
+                            if (validate) {
+
+                                List<String> domains = new ArrayList<>();
+                                int numOfDomains = (int) in.readObject();// numero de dominios a que pertence
+                                for (int i = 0; i < numOfDomains; i++) {
+                                    String domain = (String) in.readObject();// dominios a que pertence
+                                    domains.add(domain);
+                                }
+
+                                int domainWithoutKey = 0;
+                                List<String> domainsWithoutKey = new ArrayList<>();
+                                for (String domain : domains) { // Buscar dominios que ainda nao possui a chave
+                                    String domrec = "Client/stores/" + user_id + "/" + domain + "_Key.txt";
+                                    File f = new File(domrec);
+                                    if (!f.exists()) {
+                                        // if (!keyStore.containsAlias(domain)) {
+                                        domainsWithoutKey.add(domain);
+                                        domainWithoutKey++;
+                                    }
+                                }
+
+                                out.writeObject(domainWithoutKey);// numero de dominios a que pertence mas nao tem a
+                                                                  // chave
+                                System.out.println("numero de dominios a que pertence mas nao tem a chave");
+                                for (String domain : domainsWithoutKey) { // Buscar dominios que ainda nao possui a
+                                                                          // chave
+                                    String domrec = "Client/stores/" + user_id + "/" + domain + "_Key.txt";
+                                    File f = new File(domrec);
+                                    if (!f.exists()) {
+                                        // if (!keyStore.containsAlias(domain)) {
+                                        out.writeObject(domain);// dominio que ainda nao possui a chave
+                                        byte[] cypherKey = (byte[]) in.readObject();
+                                        SecretKey secretKey = new SecretKeySpec(cypherKey, "AES");// chave cifrada
+                                        userToAdd = user_id.substring(0, user_id.indexOf("@"));
+                                        byte[] domainKey = decifrarDomainKey(secretKey,
+                                                (PrivateKey) keyStore.getKey(user_id, userToAdd.toCharArray()));
+                                        // SecretKey dKey = new SecretKeySpec(domainKey, "AES");
+                                        // keyStore.setKeyEntry(domain, dKey, domain.toCharArray(), null);
+                                        // FileOutputStream fos = new FileOutputStream(keyStorePath);
+                                        // keyStore.store(fos, keyStorePassword.toCharArray());
+                                        FileOutputStream fos = new FileOutputStream(f);
+                                        fos.write(domainKey);
+                                        fos.close();
+
+                                    }
+                                }
+
+                                for (String domain : domains) { // Enviar temperaturas cifradas
+                                    System.out.println("Enviar temperaturas cifradas");
+                                    FileReader reader = new FileReader(
+                                            "Client/stores/" + user_id + "/" + domain + "_Key.txt");
+                                    BufferedReader bufferedReader = new BufferedReader(reader);
+                                    byte[] k = bufferedReader.readLine().getBytes();
+                                    reader.close();
+                                    bufferedReader.close();
+                                    SecretKey dKey = new SecretKeySpec(k, "AES");
+                                    byte[] tempsCifradas = cifrarDados(dKey, parametros.getBytes());
+                                    out.writeObject(domain);// dominio
+                                    out.writeObject(tempsCifradas);// temperaturas cifradas
+                                }
+
+                            }
+                            System.err.println(in.readObject());// Lê os OK's e o NOK's
+
+                        } catch (NumberFormatException e) {
+                            System.err.println("NOK");
+                        }
+                    } else if (comando.equals("rt")) {
+
+                        out.writeObject(comando);// Escreve o comando
+                        out.writeObject(parametros);// Escreve os parametros
+
+                        Boolean validate = (Boolean) in.readObject();
+                        if (validate) {
+                            String domrec = "Client/stores/" + user_id + "/" + parametros + "_Key.txt";
+                            System.out.println(domrec);
+                            System.out.println(domrec);
+                            File f = new File(domrec);
+                            out.writeObject(!f.exists());/////
+                            if (!f.exists()) {
+                                // if (!keyStore.containsAlias(parametros)) {
+                                out.writeObject(parametros);// dominio que ainda nao possui a chave
+                                byte[] cypherKey = (byte[]) in.readObject();
+                                SecretKey encDomainKey = new SecretKeySpec(cypherKey, "AES");// chave cifrada
+                                byte[] domainKey = decifrarDomainKey(encDomainKey,
+                                        (PrivateKey) keyStore.getKey(user_id, user_id.toCharArray()));
+                                // SecretKey dKey = new SecretKeySpec(domainKey, "AES");
+                                // keyStore.setKeyEntry(parametros, (SecretKey) dKey, parametros.toCharArray(),
+                                // null);
+                                // FileOutputStream fos = new FileOutputStream(keyStorePath);
+                                // keyStore.store(fos, keyStorePassword.toCharArray());
+                                FileOutputStream fos = new FileOutputStream(f);
+                                fos.write(domainKey);
+                                fos.close();
+                            }
+                            System.out.println("antes");
+                            int numOfTempsFiles = (int) in.readObject();// numero de ficheiros de temperaturas
+                            System.out.println("depois");
+                            List<byte[]> tempsFiles = new ArrayList<>();
+                            for (int i = 0; i < numOfTempsFiles; i++) {
+                                FileReader reader = new FileReader(
+                                        "Client/stores/" + user_id + "/" + parametros + "_Key.txt");
+                                BufferedReader bufferedReader = new BufferedReader(reader);
+                                byte[] k = bufferedReader.readLine().getBytes();
+                                reader.close();
+                                bufferedReader.close();
+
+                                SecretKey dKey = new SecretKeySpec(k, "AES");
+                                int tempSize = in.readInt();// tamanho do ficheiro temp
+                                byte[] b = in.readNBytes(tempSize * 4);// ficheiro temp
+                                System.err.println(in.readObject());// Forçar leitura de bytes a acabar
+                                tempsFiles.add(decifrarDados(dKey, b));
+                            }
+
+                            File temps = new File("Client/stores/" + user_id + "/temps.txt");
+                            if (temps.exists()) {
+                                temps.delete();
+                            }
+                            for (byte[] tempFile : tempsFiles) {
+                                OutputStream os = new FileOutputStream(temps, true);
+                                os.write(tempFile);
+                                os.close();
+                            }
+                            System.err.println((String) in.readObject() + "," + temps.length() + " (long), seguido de "
+                                    + temps.length() + " bytes de dados");// Lê os OK's e o NOK's
+                        } else {
+                            System.err.println((String) in.readObject());// Lê os OK's e o NOK's
+                        }
+
+                    } else if (comando.equals("ei")) {
+
+                        File image = new File("Client/stores/" + user_id + "/" + parametros);
+                        if (!image.exists()) {
+                            System.err.println("NOK");
+                        } else {
+                            out.writeObject(comando);// Escreve o comando
+                            out.writeObject(parametros);// Escreve os parametros
+
                             List<String> domains = new ArrayList<>();
-                            int numOfDomains = (int)in.readObject();//numero de dominios a que pertence
+                            int numOfDomains = (int) in.readObject();// numero de dominios a que pertence
                             for (int i = 0; i < numOfDomains; i++) {
-                                String domain = (String) in.readObject();//dominios a que pertence
+                                String domain = (String) in.readObject();// dominios a que pertence
                                 domains.add(domain);
                             }
 
                             int domainWithoutKey = 0;
                             List<String> domainsWithoutKey = new ArrayList<>();
-                            for (String domain : domains) { //Buscar dominios que ainda nao possui a chave
-                                String domrec = "Client/stores/"+ user_id + "/"+domain+"_Key.txt";
+                            for (String domain : domains) { // Buscar dominios que ainda nao possui a chave
+                                String domrec = "Client/stores/" + user_id + "/" + domain + "_Key.txt";
                                 File f = new File(domrec);
                                 if (!f.exists()) {
-                                //if (!keyStore.containsAlias(domain)) {
+                                    // if (!keyStore.containsAlias(domain)) {
                                     domainsWithoutKey.add(domain);
-                                    domainWithoutKey ++;
+                                    domainWithoutKey++;
                                 }
                             }
 
-                            out.writeObject(domainWithoutKey);//numero de dominios a que pertence mas nao tem a chave
-                            System.out.println("numero de dominios a que pertence mas nao tem a chave");
-                            for (String domain : domainsWithoutKey) { //Buscar dominios que ainda nao possui a chave
-                                String domrec = "Client/stores/"+ user_id + "/"+domain+"_Key.txt";
+                            out.writeObject(domainWithoutKey);// numero de dominios a que pertence mas nao tem a chave
+                            for (String domain : domainsWithoutKey) { // Buscar dominios que ainda nao possui a chave
+                                String domrec = "Client/stores/" + user_id + "/" + domain + "_Key.txt";
                                 File f = new File(domrec);
                                 if (!f.exists()) {
-                                //if (!keyStore.containsAlias(domain)) {
-                                    out.writeObject(domain);//dominio que ainda nao possui a chave
-                                    System.out.println("dominio que ainda nao possui a chave");
-                                    SecretKey secretKey = (SecretKey) in.readObject();//chave cifrada
-                                    System.out.println("aaaaaaaaaaaaa");
-                                    byte[] domainKey = decifrarDomainKey(secretKey, (PrivateKey) keyStore.getKey(user_id, user_id.toCharArray()));
-                                    //SecretKey dKey = new SecretKeySpec(domainKey, "AES");
-                                    //keyStore.setKeyEntry(domain, dKey, domain.toCharArray(), null);
-                                    //FileOutputStream fos = new FileOutputStream(keyStorePath);
-                                    //keyStore.store(fos, keyStorePassword.toCharArray());
+                                    // if (!keyStore.containsAlias(domain)) {
+                                    out.writeObject(domain);// dominio que ainda nao possui a chave
+                                    byte[] cypherKey = (byte[]) in.readObject();
+                                    SecretKey secretKey = new SecretKeySpec(cypherKey, "AES");// chave cifrada
+                                    byte[] domainKey = decifrarDomainKey(secretKey,
+                                            (PrivateKey) keyStore.getKey(user_id, user_id.toCharArray()));
+                                    // SecretKey dKey = new SecretKeySpec(domainKey, "AES");
+                                    // keyStore.setKeyEntry(domain, dKey, domain.toCharArray(), null);
+                                    // FileOutputStream fos = new FileOutputStream(keyStorePath);
+                                    // keyStore.store(fos, keyStorePassword.toCharArray());
                                     FileOutputStream fos = new FileOutputStream(f);
                                     fos.write(domainKey);
                                     fos.close();
-                                    
                                 }
                             }
 
-                            for (String domain : domains) { //Enviar temperaturas cifradas
-                                System.out.println("Enviar temperaturas cifradas");
-                                FileReader reader = new FileReader("Client/stores/"+ user_id + "/"+domain+"_Key.txt");
+                            BufferedImage imagem = ImageIO.read(image);
+                            ByteArrayOutputStream byteArrayOutputStream = new ByteArrayOutputStream();
+                            ImageIO.write(imagem, "jpg", byteArrayOutputStream);
+                            byte[] imageBytes = byteArrayOutputStream.toByteArray();
+
+                            for (String domain : domains) { // Enviar imagens cifradas
+                                FileReader reader = new FileReader(
+                                        "Client/stores/" + user_id + "/" + domain + "_Key.txt");
                                 BufferedReader bufferedReader = new BufferedReader(reader);
                                 byte[] k = bufferedReader.readLine().getBytes();
                                 reader.close();
                                 bufferedReader.close();
+                                System.out.println("antes");
                                 SecretKey dKey = new SecretKeySpec(k, "AES");
-                                byte[] tempsCifradas = cifrarDados(dKey, parametros.getBytes());
-                                out.writeObject(domain);//dominio
-                                out.writeObject(tempsCifradas);//temperaturas cifradas
+                                byte[] imangemCifradas = cifrarDados(dKey, imageBytes);
+                                out.writeObject(domain);// dominio
+                                out.writeObject(imangemCifradas);// imagem cifradas
+                                out.writeObject("");
+                                System.out.println("depois");
                             }
-                            
-                        }
-                        System.err.println(in.readObject());// Lê os OK's e o NOK's
-                    
-                    } catch (NumberFormatException e) {
-                        System.err.println("NOK");
-                    }
-                }
-                else if (comando.equals("rt")) {
-                
-                    out.writeObject(comando);//Escreve o comando
-                    out.writeObject(parametros);//Escreve os parametros
 
-                    Boolean validate = (Boolean) in.readObject();
-                    if (validate) {
-                        String domrec = "Client/stores/"+ user_id + "/"+parametros+"_Key.txt";
-                        System.out.println(domrec);
-                        File f = new File(domrec);
-                        out.writeObject(!f.exists());/////
-                        if (!f.exists()) {
-                        //if (!keyStore.containsAlias(parametros)) {
-                            out.writeObject(parametros);//dominio que ainda nao possui a chave
-                            SecretKey encDomainKey = (SecretKey) in.readObject();//chave cifrada
-                            byte[] domainKey = decifrarDomainKey(encDomainKey, (PrivateKey) keyStore.getKey(user_id, user_id.toCharArray()));
-                            //SecretKey dKey = new SecretKeySpec(domainKey, "AES");
-                            //keyStore.setKeyEntry(parametros, (SecretKey) dKey, parametros.toCharArray(), null);
-                            //FileOutputStream fos = new FileOutputStream(keyStorePath);
-                            //keyStore.store(fos, keyStorePassword.toCharArray());
-                            FileOutputStream fos = new FileOutputStream(f);
-                            fos.write(domainKey);
-                            fos.close();
+                            System.err.println((String) in.readObject());// Lê os OK's e o NOK's
                         }
-                        System.out.println("antes");
-                        int numOfTempsFiles = (int)in.readObject();//numero de ficheiros de temperaturas
-                        System.out.println("depois");
-                        List<byte[]> tempsFiles = new ArrayList<>();
-                        for (int i = 0; i < numOfTempsFiles; i++) {
-                            FileReader reader = new FileReader("Client/stores/"+ user_id + "/"+parametros+"_Key.txt");
-                            BufferedReader bufferedReader = new BufferedReader(reader);
-                            byte[] k = bufferedReader.readLine().getBytes();
-                            reader.close();
-                            bufferedReader.close();
-                            
-                            SecretKey dKey = new SecretKeySpec(k, "AES");
-                            int tempSize = in.readInt();//tamanho do ficheiro temp
-                            byte[] b = in.readNBytes(tempSize*4);//ficheiro temp
-                            System.err.println(in.readObject());//Forçar leitura de bytes a acabar
-                            tempsFiles.add(decifrarDados(dKey, b));
-                        }
+                    } else if (comando.equals("ri")) {
+                        out.writeObject(comando);// Escreve o comando
+                        out.writeObject(parametros);// Escreve os parametros
 
-
-                        File temps = new File("Client/stores/"+user_id+"/temps.txt");
-                        if (temps.exists()) {
-                            temps.delete();
-                        }
-                        for (byte[] tempFile : tempsFiles) {
-                            OutputStream os = new FileOutputStream(temps, true);
-                            os.write(tempFile);
-                            os.close();
-                        }
-                        System.err.println((String) in.readObject() + "," + temps.length() + " (long), seguido de " + temps.length() + " bytes de dados");// Lê os OK's e o NOK's
-                    }
-                    else {
-                        System.err.println((String) in.readObject());// Lê os OK's e o NOK's
-                    }
-                    
-                }
-                else if (comando.equals("ei")) {
-                    
-                    File image = new File("Client/stores/"+ user_id + "/" + parametros);
-                    if (!image.exists()) {
-                        System.err.println("NOK");
-                    }
-                    else {
-                        out.writeObject(comando);//Escreve o comando
-                        out.writeObject(parametros);//Escreve os parametros
-
-                        List<String> domains = new ArrayList<>();
-                        int numOfDomains = (int)in.readObject();//numero de dominios a que pertence
-                        for (int i = 0; i < numOfDomains; i++) {
-                            String domain = (String) in.readObject();//dominios a que pertence
-                            domains.add(domain);
-                        }
-                    
-                        int domainWithoutKey = 0;
-                        List<String> domainsWithoutKey = new ArrayList<>();
-                        for (String domain : domains) { //Buscar dominios que ainda nao possui a chave
-                            String domrec = "Client/stores/"+ user_id + "/"+domain+"_Key.txt";
+                        Boolean validate = (Boolean) in.readObject();// validate
+                        if (validate) {
+                            String domainOfUserId = (String) in.readObject();// Dominio do user_dev_id
+                            String domrec = "Client/stores/" + user_id + "/" + domainOfUserId + "_Key.txt";
                             File f = new File(domrec);
                             if (!f.exists()) {
-                            //if (!keyStore.containsAlias(domain)) {
-                                domainsWithoutKey.add(domain);
-                                domainWithoutKey ++;
-                            }
-                        }
-
-                        out.writeObject(domainWithoutKey);//numero de dominios a que pertence mas nao tem a chave
-                        for (String domain : domainsWithoutKey) { //Buscar dominios que ainda nao possui a chave
-                            String domrec = "Client/stores/"+ user_id + "/"+domain+"_Key.txt";
-                            File f = new File(domrec);
-                            if (!f.exists()) {
-                            //if (!keyStore.containsAlias(domain)) {
-                                out.writeObject(domain);//dominio que ainda nao possui a chave
-                                SecretKey secretKey = (SecretKey) in.readObject();//chave cifrada
-                                byte[] domainKey = decifrarDomainKey(secretKey, (PrivateKey) keyStore.getKey(user_id, user_id.toCharArray()));
-                                //SecretKey dKey = new SecretKeySpec(domainKey, "AES");
-                                //keyStore.setKeyEntry(domain, dKey, domain.toCharArray(), null);
-                                //FileOutputStream fos = new FileOutputStream(keyStorePath);
-                                //keyStore.store(fos, keyStorePassword.toCharArray());
+                                // if (!keyStore.containsAlias(domainOfUserId)) {
+                                out.writeObject(false);// tem ou nao tem chave
+                                byte[] cypherKey = (byte[]) in.readObject();
+                                SecretKey encDomainKey = new SecretKeySpec(cypherKey, "AES");// chave cifrada
+                                byte[] domainKey = decifrarDomainKey(encDomainKey,
+                                        (PrivateKey) keyStore.getKey(user_id, user_id.toCharArray()));
+                                // SecretKey dKey = new SecretKeySpec(domainKey, "AES");
+                                // keyStore.setKeyEntry(domainOfUserId, (SecretKey) dKey,
+                                // domainOfUserId.toCharArray(), null);
+                                // FileOutputStream fos = new FileOutputStream(keyStorePath);
+                                // keyStore.store(fos, keyStorePassword.toCharArray());
                                 FileOutputStream fos = new FileOutputStream(f);
                                 fos.write(domainKey);
                                 fos.close();
+                            } else {
+                                out.writeObject(true);// tem ou nao tem chave
                             }
-                        }
-                    
-                        BufferedImage imagem = ImageIO.read(image);
-                        ByteArrayOutputStream byteArrayOutputStream = new ByteArrayOutputStream();
-                        ImageIO.write(imagem, "jpg", byteArrayOutputStream);
-                        byte[] imageBytes = byteArrayOutputStream.toByteArray();
 
-                        for (String domain : domains) { //Enviar imagens cifradas
-                            FileReader reader = new FileReader("Client/stores/"+ user_id + "/"+domain+"_Key.txt");
+                            byte[] imagemCifradaBytes = (byte[]) in.readObject();// imagem cifrada
+                            String imageName = (String) in.readObject();// nome do ficheiro
+
+                            FileReader reader = new FileReader(
+                                    "Client/stores/" + user_id + "/" + domainOfUserId + "_Key.txt");
                             BufferedReader bufferedReader = new BufferedReader(reader);
                             byte[] k = bufferedReader.readLine().getBytes();
                             reader.close();
                             bufferedReader.close();
-                            System.out.println("antes");
+
                             SecretKey dKey = new SecretKeySpec(k, "AES");
-                            byte[] imangemCifradas = cifrarDados(dKey, imageBytes);
-                            out.writeObject(domain);//dominio
-                            out.writeObject(imangemCifradas);//imagem cifradas
-                            out.writeObject("");
-                            System.out.println("depois");
-                        }
-                        
-                        System.err.println((String) in.readObject());// Lê os OK's e o NOK's
-                    }
-                }
-                else if (comando.equals("ri")) {
-                    out.writeObject(comando);//Escreve o comando
-                    out.writeObject(parametros);//Escreve os parametros
 
-                    Boolean validate = (Boolean) in.readObject();//validate
-                    if (validate) {
-                        String domainOfUserId =(String)in.readObject();//Dominio do user_dev_id
-                        String domrec = "Client/stores/"+ user_id + "/"+domainOfUserId+"_Key.txt";
-                        File f = new File(domrec);
-                        if (!f.exists()) {
-                        //if (!keyStore.containsAlias(domainOfUserId)) {
-                            out.writeObject(false);//tem ou nao tem chave
-                            SecretKey encDomainKey = (SecretKey) in.readObject();//chave cifrada
-                            byte[] domainKey = decifrarDomainKey(encDomainKey, (PrivateKey) keyStore.getKey(user_id, user_id.toCharArray()));
-                            //SecretKey dKey = new SecretKeySpec(domainKey, "AES");
-                            //keyStore.setKeyEntry(domainOfUserId, (SecretKey) dKey, domainOfUserId.toCharArray(), null);
-                            //FileOutputStream fos = new FileOutputStream(keyStorePath);
-                            //keyStore.store(fos, keyStorePassword.toCharArray());
-                            FileOutputStream fos = new FileOutputStream(f);
-                            fos.write(domainKey);
-                            fos.close();
-                        }
-                        else {
-                            out.writeObject(true);//tem ou nao tem chave
+                            byte[] imagemDecifradaBytes = decifrarDados(dKey, imagemCifradaBytes);
+
+                            ByteArrayInputStream bais = new ByteArrayInputStream(imagemDecifradaBytes);
+                            BufferedImage imagemDecifrada = ImageIO.read(bais);
+
+                            File outputFile = new File("Client/stores/" + user_id + "/" + imageName);
+                            ImageIO.write(imagemDecifrada, "jpg", outputFile);
+
+                            System.err.println((String) in.readObject());// Lê os OK's e o NOK's
+                        } else {
+                            System.err.println((String) in.readObject());// Lê os OK's e o NOK's
                         }
 
-                        byte[] imagemCifradaBytes = (byte[]) in.readObject();//imagem cifrada
-                        String imageName = (String) in.readObject();//nome do ficheiro
+                        // Long imageSize = in.readLong();//tamanho da imagem
+                        // System.err.println((String) in.readObject() + "," + imageSize + " (long),
+                        // seguido de " + imageSize + " bytes de dados");// Lê os OK's e o NOK's
+                        //
+                        // String imageName = (String) in.readObject();//nome da imagem
+                        //
+                        // BufferedImage imagem = ImageIO.read(in);
+                        // SecretKey domainKey = (SecretKey) in.readObject();
+                        // File image = new File("Client/" + imageName);
+                        // ImageIO.write(imagem, "jpg", image);
+                        // System.err.print(in.readObject()); //força a leitura da imagem a terminar
 
-                        FileReader reader = new FileReader("Client/stores/"+ user_id + "/"+domainOfUserId+"_Key.txt");
-                        BufferedReader bufferedReader = new BufferedReader(reader);
-                        byte[] k = bufferedReader.readLine().getBytes();
-                        reader.close();
-                        bufferedReader.close();
+                    } else {
+                        if (comando.toLowerCase().equals("create") && parametros.equals(null)) {
+                            System.err.println("Por favor inserir o comando corretamente");
+                        } else {
+                            out.writeObject(comando);// Escreve o comando
+                            out.writeObject(parametros);// Escreve os parametros
 
-                        SecretKey dKey = new SecretKeySpec(k, "AES");
-
-                        byte[] imagemDecifradaBytes = decifrarDados(dKey, imagemCifradaBytes);
-
-                        ByteArrayInputStream bais = new ByteArrayInputStream(imagemDecifradaBytes);
-                        BufferedImage imagemDecifrada = ImageIO.read(bais);
-
-                        File outputFile = new File("Client/stores/"+ user_id +"/"+ imageName);
-                        ImageIO.write(imagemDecifrada, "jpg", outputFile);
-
-                        System.err.println((String) in.readObject());// Lê os OK's e o NOK's
-                    }
-                    else {
-                        System.err.println((String) in.readObject());// Lê os OK's e o NOK's
-                    }
-                    
-                    //Long imageSize = in.readLong();//tamanho da imagem
-                    //System.err.println((String) in.readObject() + "," + imageSize + " (long), seguido de " + imageSize + " bytes de dados");// Lê os OK's e o NOK's
-                    //
-                    //String imageName = (String) in.readObject();//nome da imagem
-                //
-                    //BufferedImage imagem = ImageIO.read(in);
-                    //SecretKey domainKey = (SecretKey) in.readObject();
-                    //File image = new File("Client/" + imageName);
-                    //ImageIO.write(imagem, "jpg", image);
-                    //System.err.print(in.readObject()); //força a leitura da imagem a terminar
-                    
-                }
-                else if (comando.equals("mydomains")) {
-                    out.writeObject(comando);//Escreve o comando
-                    out.writeObject(user_id+":"+dev_id);//Escreve os parametros
-                    int numOfDomains = (int) in.readObject();//numero de dominios
-                    for (int i = 0; i < numOfDomains; i++) {
-                        System.out.println(in.readObject());//dominio
-                    }
-                }
-                else {
-                    if (comando.toLowerCase().equals("create") && parametros.equals(null)) {
-                        System.err.println("Por favor inserir o comando corretamente");
-                    }
-                    else {
-                    out.writeObject(comando);//Escreve o comando
-                    out.writeObject(parametros);//Escreve os parametros
-                    
-                    System.out.println((String) in.readObject());// Lê os OK's e o NOK's
+                            System.out.println((String) in.readObject());// Lê os OK's e o NOK's
+                        }
                     }
                 }
             }
@@ -855,7 +868,7 @@ public class IoTDevice {
     public static byte[] decifrarDomainKey(SecretKey encDomainKey, PrivateKey pk) throws NoSuchAlgorithmException, IOException, NoSuchPaddingException, InvalidKeyException, IllegalBlockSizeException {
         Cipher c = Cipher.getInstance("RSA");
         c.init(Cipher.UNWRAP_MODE, pk);
-        return c.wrap(encDomainKey);
+        return c.unwrap(encDomainKey.getEncoded(), "DESede", Cipher.SECRET_KEY).getEncoded();
     }
 
     private static void writeSaltAndIterationsToFile(byte[] salt, int iterations, String user_id) {
@@ -864,7 +877,7 @@ public class IoTDevice {
             FileWriter writer = new FileWriter("Client/stores/"+ user_id + "/"+"saltIte"+user_id+".txt");
 
             // Escreve o salt e as iterações no arquivo
-            writer.write("Salt: " + new String(salt) + "\n");
+            writer.write("Salt: " + Base64.getEncoder().encodeToString(salt) + "\n");
             writer.write("Iterations: " + iterations + "\n");
 
             // Fecha o FileWriter
@@ -888,7 +901,7 @@ public class IoTDevice {
 
             // Extrai o salt e as iterações dos strings lidos
             String[] saltParts = saltLine.split(": ");
-            saltAndIte[0] = saltParts[1];
+            salt = Base64.getDecoder().decode(saltParts[1]);
 
             String[] iterationsParts = iterationsLine.split(": ");
             saltAndIte[1] = iterationsParts[1];
