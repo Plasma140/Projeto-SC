@@ -222,7 +222,9 @@ public class IoTDevice {
                 String userToAdd = null;
                 if (comando.equals("add")) {
                     passDomainKey = parametros.substring(parametros.lastIndexOf(" ")+1);
-                    userToAdd = parametros.substring(parametros.indexOf(" ")+3);
+                    userToAdd = parametros.substring(0, parametros.indexOf("@"));
+                    System.out.println(passDomainKey);
+                    System.out.println(passDomainKey +"  dsssssssssssssssssss");
 
                     out.writeObject(comando);//Escreve o comando
                     out.writeObject(parametros);//Escreve os parametros
