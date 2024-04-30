@@ -250,9 +250,20 @@ public class IoTDevice {
                             iterations = rand.nextInt(500, 1000);
                             writeSaltAndIterationsToFile(salt, iterations, user_id);
                         } else {
-                            String[] satlAndIte = readSaltAndIterationsFromFile(user_id);
+                            List<Object> a = readSaltAndIterationsFromFile(user_id);
                             // salt = satlAndIte[0].getBytes();
-                            iterations = Integer.parseInt(satlAndIte[1]);
+                            //iterations = Integer.parseInt(satlAndIte[1]);
+                            int y = 0;
+					        for (Object obj : a) {
+					        	System.out.println(obj.getClass());
+					        	if (obj instanceof byte[] && y== 0) {
+					        		salt = (byte[]) obj;
+					        		y++;
+					        	}
+					        	else if (y==1){
+					        		iterations = Integer.parseInt(obj.toString());
+					        	}
+					        }
                         }
 
                         boolean validate = (boolean) in.readObject();// validate
@@ -281,10 +292,11 @@ public class IoTDevice {
                                 fos.close();
                                 System.out.println("Chave Secreta de Dominio Criada");
                             } else {
-                                FileReader reader = new FileReader(file);
-                                BufferedReader bufferedReader = new BufferedReader(reader);
-                                domainKey = new SecretKeySpec(bufferedReader.readLine().getBytes(), "AES");
-                                reader.close();
+                                //FileReader reader = new FileReader(file);
+                                //BufferedReader bufferedReader = new BufferedReader(reader);
+                                FileInputStream bufferedReader = new FileInputStream(file);
+                                domainKey = new SecretKeySpec(bufferedReader.readAllBytes(), "AES");
+                                //reader.close();
                                 bufferedReader.close();
                             }
 
@@ -338,8 +350,7 @@ public class IoTDevice {
                                         byte[] cypherKey = (byte[]) in.readObject();
                                         SecretKey secretKey = new SecretKeySpec(cypherKey, "AES");// chave cifrada
                                         userToAdd = user_id.substring(0, user_id.indexOf("@"));
-                                        byte[] domainKey = decifrarDomainKey(secretKey,
-                                                (PrivateKey) keyStore.getKey(user_id, userToAdd.toCharArray()));
+                                        byte[] domainKey = decifrarDomainKey(secretKey,(PrivateKey) keyStore.getKey(user_id, userToAdd.toCharArray()));
                                         // SecretKey dKey = new SecretKeySpec(domainKey, "AES");
                                         // keyStore.setKeyEntry(domain, dKey, domain.toCharArray(), null);
                                         // FileOutputStream fos = new FileOutputStream(keyStorePath);
@@ -353,11 +364,11 @@ public class IoTDevice {
 
                                 for (String domain : domains) { // Enviar temperaturas cifradas
                                     System.out.println("Enviar temperaturas cifradas");
-                                    FileReader reader = new FileReader(
-                                            "Client/stores/" + user_id + "/" + domain + "_Key.txt");
-                                    BufferedReader bufferedReader = new BufferedReader(reader);
-                                    byte[] k = bufferedReader.readLine().getBytes();
-                                    reader.close();
+                                    //FileReader reader = new FileReader("Client/stores/" + user_id + "/" + domain + "_Key.txt");
+                                    //BufferedReader bufferedReader = new BufferedReader(reader);
+                                    FileInputStream bufferedReader = new FileInputStream("Client/stores/" + user_id + "/" + domain + "_Key.txt");
+                                    byte[] k = bufferedReader.readAllBytes();
+                                    //reader.close();
                                     bufferedReader.close();
                                     SecretKey dKey = new SecretKeySpec(k, "AES");
                                     byte[] tempsCifradas = cifrarDados(dKey, parametros.getBytes());
@@ -380,7 +391,6 @@ public class IoTDevice {
                         if (validate) {
                             String domrec = "Client/stores/" + user_id + "/" + parametros + "_Key.txt";
                             System.out.println(domrec);
-                            System.out.println(domrec);
                             File f = new File(domrec);
                             out.writeObject(!f.exists());/////
                             if (!f.exists()) {
@@ -388,8 +398,8 @@ public class IoTDevice {
                                 out.writeObject(parametros);// dominio que ainda nao possui a chave
                                 byte[] cypherKey = (byte[]) in.readObject();
                                 SecretKey encDomainKey = new SecretKeySpec(cypherKey, "AES");// chave cifrada
-                                byte[] domainKey = decifrarDomainKey(encDomainKey,
-                                        (PrivateKey) keyStore.getKey(user_id, user_id.toCharArray()));
+                                userToAdd = user_id.substring(0, user_id.indexOf("@"));
+                                byte[] domainKey = decifrarDomainKey(encDomainKey, (PrivateKey) keyStore.getKey(user_id, userToAdd.toCharArray()));
                                 // SecretKey dKey = new SecretKeySpec(domainKey, "AES");
                                 // keyStore.setKeyEntry(parametros, (SecretKey) dKey, parametros.toCharArray(),
                                 // null);
@@ -404,11 +414,11 @@ public class IoTDevice {
                             System.out.println("depois");
                             List<byte[]> tempsFiles = new ArrayList<>();
                             for (int i = 0; i < numOfTempsFiles; i++) {
-                                FileReader reader = new FileReader(
-                                        "Client/stores/" + user_id + "/" + parametros + "_Key.txt");
-                                BufferedReader bufferedReader = new BufferedReader(reader);
-                                byte[] k = bufferedReader.readLine().getBytes();
-                                reader.close();
+                                //FileReader reader = new FileReader("Client/stores/" + user_id + "/" + parametros + "_Key.txt");
+                                //BufferedReader bufferedReader = new BufferedReader(reader);
+                                FileInputStream bufferedReader = new FileInputStream("Client/stores/" + user_id + "/" + parametros + "_Key.txt");
+                                byte[] k = bufferedReader.readAllBytes();
+                                //reader.close();
                                 bufferedReader.close();
 
                                 SecretKey dKey = new SecretKeySpec(k, "AES");
@@ -874,46 +884,53 @@ public class IoTDevice {
     private static void writeSaltAndIterationsToFile(byte[] salt, int iterations, String user_id) {
         try {
             // Abre um FileWriter para escrever no arquivo
-            FileWriter writer = new FileWriter("Client/stores/"+ user_id + "/"+"saltIte"+user_id+".txt");
+            FileOutputStream writerS = new FileOutputStream("Client/stores/"+ user_id + "/"+"Salt"+user_id+".txt");
+            FileWriter writer = new FileWriter("Client/stores/"+ user_id + "/"+"Ite"+user_id+".txt");
 
             // Escreve o salt e as iterações no arquivo
-            writer.write("Salt: " + Base64.getEncoder().encodeToString(salt) + "\n");
-            writer.write("Iterations: " + iterations + "\n");
+
+            writerS.write(salt);
+            //writer.write("Salt: " + Base64.getEncoder().encodeToString(salt) + "\n");
+            writer.write(iterations + "\n");
 
             // Fecha o FileWriter
             writer.close();
+            writerS.close();
         } catch (IOException e) {
             e.printStackTrace();
         }
     }
 
-    private static String[] readSaltAndIterationsFromFile(String user_id) {
+    private static List<Object> readSaltAndIterationsFromFile(String user_id) {
         String[] saltAndIte = new String[2];
+        List<Object> a =new ArrayList<>();
         try {
 
             // Abre um FileReader para ler o arquivo
-            FileReader reader = new FileReader("Client/stores/"+ user_id + "/"+"saltIte"+user_id+".txt");
+            FileReader reader = new FileReader("Client/stores/"+ user_id + "/"+"Ite"+user_id+".txt");
             BufferedReader bufferedReader = new BufferedReader(reader);
+            FileInputStream bufferedReaderSalt = new FileInputStream("Client/stores/"+ user_id + "/"+"Salt"+user_id+".txt");
 
             // Lê o salt e as iterações do arquivo
-            String saltLine = bufferedReader.readLine();
-            String iterationsLine = bufferedReader.readLine();
+            a.add(bufferedReaderSalt.readAllBytes());
+            a.add(bufferedReader.readLine());
 
             // Extrai o salt e as iterações dos strings lidos
-            String[] saltParts = saltLine.split(": ");
-            salt = Base64.getDecoder().decode(saltParts[1]);
-
-            String[] iterationsParts = iterationsLine.split(": ");
-            saltAndIte[1] = iterationsParts[1];
+            //String[] saltParts = saltLine.split(": ");
+            //salt = Base64.getDecoder().decode(saltParts[1]);
+//
+            //String[] iterationsParts = iterationsLine.split(": ");
+            //saltAndIte[1] = iterationsParts[1];
 
             // Fecha o FileReader
             reader.close();
+            bufferedReaderSalt.close();
 
         } catch (IOException e) {
             e.printStackTrace();
         }
 
-        return saltAndIte;
+        return a;
     }
 
 }

@@ -35,6 +35,7 @@ import java.util.Base64;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.nio.charset.StandardCharsets;
 import java.util.Scanner;
 
 import javax.crypto.BadPaddingException;
@@ -142,12 +143,16 @@ public class IoTServer{
 				ObjectOutputStream outStream = new ObjectOutputStream(socket.getOutputStream());
 				ObjectInputStream inStream = new ObjectInputStream(socket.getInputStream());
 
-				File saltIte = new File("Server/stores/usersKeySaltIte.txt");
-                Scanner scs = new Scanner(saltIte);
+				File s = new File("Server/stores/salt.txt");
+                Scanner scs = new Scanner(s);
+				File itt = new File("Server/stores/ite.txt");
+                Scanner sit = new Scanner(itt);
+				File ivv = new File("Server/stores/iv.txt");
+                Scanner siv = new Scanner(ivv);
                 int iterations = 500;
                 byte[] salt = new byte[8];
 				byte[] iv = new byte[16];
-                if (!scs.hasNextLine()) {
+                if (!scs.hasNextLine() && !sit.hasNextLine() && !siv.hasNextLine()) {
                     SecureRandom rand = new SecureRandom();
                     rand.nextBytes(salt);
                     iterations = rand.nextInt(500, 1000);
@@ -155,10 +160,26 @@ public class IoTServer{
                     writeSaltAndIterationsToFile(salt, iterations, iv);
                 }
                 else {
-                    String[] satlAndIte = readSaltAndIterationsFromFile();
-                    salt = satlAndIte[0].getBytes();
-                    iterations = Integer.parseInt(satlAndIte[1]);
-					iv = satlAndIte[2].getBytes();
+                    List<Object> a = readSaltAndIterationsFromFile();
+					int y = 0;
+					for (Object obj : a) {
+						System.out.println(obj.getClass());
+						if (obj instanceof byte[] && y== 0) {
+							salt = (byte[]) obj;
+							y++;
+						}
+						else if (obj instanceof byte[] && y== 2) {
+							iv = (byte[]) obj;
+						}
+						else if (y==1){
+							iterations = Integer.parseInt(obj.toString());
+							y++;
+						}
+					}
+                    //salt = satlAndIte[0].getBytes();
+                    //iterations = Integer.parseInt(satlAndIte[1]);
+					//iv = satlAndIte[2].getBytes();
+					System.out.println(iv.length);
                 }
 				
 				//byte[] salt = { (byte) 0xc9, (byte) 0x36, (byte) 0x78, (byte) 0x99, (byte) 0x52, (byte) 0x3e, (byte) 0xea, (byte) 0xf2 };
@@ -186,6 +207,7 @@ public class IoTServer{
 				FileWriter fWriter = new FileWriter(f, true);
 
 				user = (String)inStream.readObject();//Lê o user
+				System.out.println(iv.length +" "+ salt.length +" "+ iterations);
 				boolean userExist = verifyUser(user, key, "Server/users.txt", passCypher, iv, salt, iterations);
 				outStream.writeObject(userExist);
 				long nonce = nonceGen();
@@ -460,7 +482,7 @@ public class IoTServer{
 			String domainOfOwner = null;
 
 			String user_param = parametros.substring(0, parametros.indexOf(" "));
-			String domain_param = parametros.substring(parametros.indexOf(" ")+1, parametros.indexOf(" ")+2);
+			String domain_param = parametros.substring(parametros.indexOf(" ")+1, parametros.lastIndexOf(" "));
 			String domain_pass = passw[2];
 
 			String f = "Server/users.txt";
@@ -707,6 +729,7 @@ public class IoTServer{
 			outStream.writeObject(domainsToSend.size());//numero de dominios a que pertence
 			for (String domainToSend : domainsToSend) {
 				outStream.writeObject(domainToSend);//dominios a que pertence
+				System.out.println("outStream.writeObject(domainToSend)");
 			}
 
 			int domainWithoutKey = (int)inStream.readObject();//numero de dominios a que pertence mas nao tem a chave
@@ -721,6 +744,7 @@ public class IoTServer{
 					fis.close();
 					//SecretKey encyptedKey = (SecretKey) keyStore.getKey(domainReceived+user, user.toCharArray());
 					outStream.writeObject(encyptedKey);//chave cifrada
+					System.out.println("f.exists()");
 				}
 				//}
 			}
@@ -738,6 +762,7 @@ public class IoTServer{
 				FileOutputStream fos = new FileOutputStream(ff);
 				fos.write(tempsCifradas);
 				fos.close();
+				System.out.println("sssssssssssssssssssss");
 			}
 
 			//FileWriter d = new FileWriter(dom);
@@ -1422,51 +1447,63 @@ public class IoTServer{
 	private static void writeSaltAndIterationsToFile(byte[] salt, int iterations, byte[] iv) {
         try {
             // Abre um FileWriter para escrever no arquivo
-            FileWriter writer = new FileWriter("Server/stores/usersKeySaltIte.txt");
+            //FileWriter writer = new FileWriter("Server/stores/usersKeySaltIte.txt");
+			FileOutputStream writerS = new FileOutputStream("Server/stores/salt.txt");
+			FileWriter writerI = new FileWriter("Server/stores/ite.txt");
+			FileOutputStream writerIv = new FileOutputStream("Server/stores/iv.txt");
 
             // Escreve o salt e as iterações no arquivo
-            writer.write("Salt: " + new String(salt) + "\n");
-            writer.write("Iterations: " + iterations + "\n");
-			writer.write("IV: " + new String(iv) + "\n");
-
+            writerS.write(salt);
+			System.out.println(iterations +"ssssssssssssssssssssssss");
+            writerI.write(iterations +"\n");
+			writerIv.write(iv);
+ 
             // Fecha o FileWriter
-            writer.close();
+            writerS.close();
+			writerI.close();
+			writerIv.close();
         } catch (IOException e) {
             e.printStackTrace();
         }
     }
 
-    private static String[] readSaltAndIterationsFromFile() {
+    private static List<Object> readSaltAndIterationsFromFile() {
         String[] saltAndIte = new String[3];
+		List<Object> a = new ArrayList<>();
         try {
 
             // Abre um FileReader para ler o arquivo
-            FileReader reader = new FileReader("Server/stores/usersKeySaltIte.txt");
-            BufferedReader bufferedReader = new BufferedReader(reader);
+            FileReader reader = new FileReader("Server/stores/ite.txt");
+            BufferedReader bufferedReaderIte = new BufferedReader(reader);
+			FileInputStream bufferedReaderS = new FileInputStream("Server/stores/salt.txt");
+			FileInputStream bufferedReaderIv = new FileInputStream("Server/stores/iv.txt");
 
             // Lê o salt e as iterações do arquivo
-            String saltLine = bufferedReader.readLine();
-            String iterationsLine = bufferedReader.readLine();
-			String ivLine = bufferedReader.readLine();
+            a.add(bufferedReaderS.readAllBytes());
+            a.add(bufferedReaderIte.readLine());
+			a.add(bufferedReaderIv.readAllBytes());
 
             // Extrai o salt e as iterações dos strings lidos
-            String[] saltParts = saltLine.split(": ");
-            saltAndIte[0] = saltParts[1];
+            //String[] saltParts = saltLine.split(": ");
+            //saltAndIte[0] = saltParts[1];
 
-            String[] iterationsParts = iterationsLine.split(": ");
-            saltAndIte[1] = iterationsParts[1];
+            //String[] iterationsParts = iterationsLine.split(": ");
+            //saltAndIte[1] = iterationsParts[1];
 
-			String [] ivParts = ivLine.split(": ");
-			saltAndIte[2] = ivParts[1];
+			//String [] ivParts = ivLine.split(": ");
+			//saltAndIte[2] = ivParts[1];
 
             // Fecha o FileReader
             reader.close();
+			bufferedReaderIv.close();
+			bufferedReaderS.close();
+			bufferedReaderIte.close();
 
         } catch (IOException e) {
             e.printStackTrace();
         }
 
-        return saltAndIte;
+        return a;
     }
 
 }
